@@ -1,0 +1,7 @@
+/target/
+.env*
+/profiles/
+/artifacts/
+/state/
+/downloads/
+__pycache__/
