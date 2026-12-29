@@ -10,7 +10,7 @@ use std::{
 use tokio::{
     sync::{mpsc, oneshot},
     task::JoinHandle,
-    time::{Duration, sleep, timeout},
+    time::{Duration, timeout},
 };
 use tokio_tungstenite::{
     connect_async_with_config,
@@ -22,6 +22,7 @@ const BAD_REPLY: &str = "Invalid CDP reply";
 type Command = (Value, oneshot::Sender<Result<Value>>);
 
 pub struct Connection {
+    pub firefox: bool,
     commands: mpsc::Sender<Command>,
     worker: JoinHandle<()>,
     pub events: Arc<Mutex<Events>>,
@@ -41,85 +42,85 @@ impl Drop for Connection {
 
 impl Connection {
     pub async fn connect(config: &mut Config, access: &Access) -> Result<Self> {
-        let mut error = LOST;
-        for delay in [0, 150, 450] {
-            sleep(Duration::from_millis(delay)).await;
-            let url = match config.endpoint().await {
-                Ok(url) => url,
-                Err(message) => {
-                    error = message;
-                    continue;
-                }
-            };
-            error = LOST;
-            let limits = WebSocketConfig::default()
-                .max_message_size(Some(4 << 20))
-                .max_frame_size(Some(4 << 20));
-            let attempt = connect_async_with_config(url, Some(limits), true);
-            if let Ok(Ok((mut socket, _))) = timeout(Duration::from_secs(3), attempt).await {
-                let (commands, mut rx) = mpsc::channel::<Command>(1);
-                let events = Arc::new(Mutex::new(Events::default()));
-                let state = events.clone();
-                // Keep servicing Fetch even while the MCP client is idle.
-                // Only the foreground command owns a response channel.
-                let worker = tokio::spawn(async move {
-                    let mut next = 0u64;
-                    let mut pending: Option<(u64, oneshot::Sender<Result<Value>>, Value)> = None;
-                    loop {
-                        let mut outbound = tokio::select! {
-                            cmd=rx.recv(), if pending.is_none()=>{
-                                let Some((cmd,reply))=cmd else {break};
-                                pending=Some((next+1,reply,cmd["sessionId"].clone()));
-                                cmd
-                            }
-                            msg=socket.next()=>{
-                                let raw=match msg{
-                                    Some(Ok(Message::Text(raw)))=>raw,
-                                    Some(Ok(Message::Ping(_)|Message::Pong(_)))=>continue,
-                                    _=>break
-                                };
-                                let Ok(mut value)=serde_json::from_str::<Value>(&raw) else {break};
-                                if let Some(id)=value["id"].as_u64(){
-                                    if pending.as_ref().is_some_and(|p|p.0==id) {
-                                        let (_,tx,_)=pending.take().unwrap();
-                                        let _=tx.send(if value.get("result").is_some(){Ok(value["result"].take())}else{Err("Browser rejected the call. Check arguments and refresh the page.")});
-                                    }
-                                    continue;
-                                }
-                                if value["method"]=="Page.javascriptDialogOpening" && pending.as_ref().is_some_and(|p|p.2==value["sessionId"]){
-                                    let (_,tx,_)=pending.take().unwrap();
-                                    let _=tx.send(Ok(json!({"dialog":true})));
-                                }
-                                let action=state.lock().unwrap().event(&value);
-                                let Some(cmd)=action else {continue};
-                                cmd
-                            }
-                        };
-                        next += 1;
-                        outbound["id"] = json!(next);
-                        if socket
-                            .send(Message::Text(outbound.to_string().into()))
-                            .await
-                            .is_err()
-                        {
-                            break;
-                        }
+        // A WebSocket upgrade can trigger a native permission dialog. Give
+        // the user time to respond and never retry a denied or timed-out request.
+        let url = config.endpoint().await?;
+        let limits = WebSocketConfig::default()
+            .max_message_size(Some(4 << 20))
+            .max_frame_size(Some(4 << 20));
+        let firefox = url.ends_with("/session");
+        let attempt = connect_async_with_config(url, Some(limits), true);
+        let (mut socket, _) = timeout(Duration::from_secs(30), attempt)
+            .await
+            .map_err(|_| "Browser connection timed out. No retry attempted.")?
+            .map_err(|_| "Browser connection declined or unavailable. No retry attempted.")?;
+        let (commands, mut rx) = mpsc::channel::<Command>(1);
+        let events = Arc::new(Mutex::new(Events::default()));
+        let state = events.clone();
+        // Keep servicing Fetch even while the MCP client is idle.
+        // Only the foreground command owns a response channel.
+        let worker = tokio::spawn(async move {
+            let mut next = 0u64;
+            let mut pending: Option<(u64, oneshot::Sender<Result<Value>>, Value)> = None;
+            loop {
+                let mut outbound = tokio::select! {
+                    cmd=rx.recv(), if pending.is_none()=>{
+                        let Some((cmd,reply))=cmd else {break};
+                        pending=Some((next+1,reply,cmd["sessionId"].clone()));
+                        cmd
                     }
-                });
-                return Ok(Self {
-                    commands,
-                    worker,
-                    events,
-                    access: access.clone(),
-                    frames: HashMap::new(),
-                    sessions: HashMap::new(),
-                    contexts: HashMap::new(),
-                    snapshots: HashMap::new(),
-                    downloads_enabled: false,
-                });
+                    msg=socket.next()=>{
+                        let raw=match msg{
+                            Some(Ok(Message::Text(raw)))=>raw,
+                            Some(Ok(Message::Ping(_)|Message::Pong(_)))=>continue,
+                            _=>break
+                        };
+                        let Ok(mut value)=serde_json::from_str::<Value>(&raw) else {break};
+                        if let Some(id)=value["id"].as_u64(){
+                            if pending.as_ref().is_some_and(|p|p.0==id) {
+                                let (_,tx,_)=pending.take().unwrap();
+                                let _=tx.send(if value.get("result").is_some(){Ok(value["result"].take())}else{Err("Browser rejected the call. Check arguments and refresh the page.")});
+                            }
+                            continue;
+                        }
+                        if value["method"]=="Page.javascriptDialogOpening" && pending.as_ref().is_some_and(|p|p.2==value["sessionId"]){
+                            let (_,tx,_)=pending.take().unwrap();
+                            let _=tx.send(Ok(json!({"dialog":true})));
+                        }
+                        let action=state.lock().unwrap().event(&value);
+                        let Some(cmd)=action else {continue};
+                        cmd
+                    }
+                };
+                next += 1;
+                outbound["id"] = json!(next);
+                if socket
+                    .send(Message::Text(outbound.to_string().into()))
+                    .await
+                    .is_err()
+                {
+                    break;
+                }
             }
+        });
+        let connection = Self {
+            firefox,
+            commands,
+            worker,
+            events,
+            access: access.clone(),
+            frames: HashMap::new(),
+            sessions: HashMap::new(),
+            contexts: HashMap::new(),
+            snapshots: HashMap::new(),
+            downloads_enabled: false,
+        };
+        if firefox {
+            connection
+                .send(None, "session.new", json!({"capabilities":{}}))
+                .await?;
         }
-        Err(error)
+        Ok(connection)
     }
 
     pub async fn send(
@@ -162,6 +163,9 @@ impl Connection {
     }
 
     pub async fn targets(&self) -> Result<Vec<Target>> {
+        if self.firefox {
+            return self.firefox_targets().await;
+        }
         let mut reply = self.send(None, "Target.getTargets", json!({})).await?;
         let targets: Vec<Target> =
             serde_json::from_value(reply["targetInfos"].take()).map_err(|_| BAD_REPLY)?;
@@ -202,4 +206,81 @@ pub struct Target {
     pub title: String,
     #[serde(default, rename = "browserContextId")]
     pub context: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tokio::{
+        io::{AsyncReadExt, AsyncWriteExt},
+        net::TcpListener,
+    };
+
+    async fn listener() -> (TcpListener, Config) {
+        let tcp = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let cfg = Config::Direct(format!(
+            "ws://{}/devtools/browser/test",
+            tcp.local_addr().unwrap()
+        ));
+        (tcp, cfg)
+    }
+
+    #[tokio::test]
+    async fn refusal_does_not_open_another_socket() {
+        let (tcp, mut cfg) = listener().await;
+        let reject = tokio::spawn(async move {
+            let (mut stream, _) = tcp.accept().await.unwrap();
+            let mut request = [0; 2048];
+            stream.read_exact(&mut request[..4]).await.unwrap();
+            stream
+                .write_all(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n")
+                .await
+                .unwrap();
+            drop(stream);
+            tcp
+        });
+        assert!(
+            Connection::connect(&mut cfg, &Access::default())
+                .await
+                .is_err()
+        );
+        let tcp = reject.await.unwrap();
+        assert!(
+            timeout(Duration::from_millis(100), tcp.accept())
+                .await
+                .is_err()
+        );
+    }
+
+    #[tokio::test]
+    async fn slow_approval_and_repeated_calls_share_one_connection() {
+        let (tcp, mut cfg) = listener().await;
+        let server = tokio::spawn(async move {
+            let (stream, _) = tcp.accept().await.unwrap();
+            // Simulate a human taking longer than the former 3-second timeout.
+            tokio::time::sleep(Duration::from_millis(3150)).await;
+            let mut socket = tokio_tungstenite::accept_async(stream).await.unwrap();
+            for _ in 0..4 {
+                let msg = socket.next().await.unwrap().unwrap();
+                let req: Value = serde_json::from_str(msg.to_text().unwrap()).unwrap();
+                let response = json!({"id":req["id"],"result":{"targetInfos":[]}});
+                socket
+                    .send(Message::Text(response.to_string().into()))
+                    .await
+                    .unwrap();
+            }
+            assert!(
+                timeout(Duration::from_millis(100), tcp.accept())
+                    .await
+                    .is_err()
+            );
+        });
+        let connection = Connection::connect(&mut cfg, &Access::default())
+            .await
+            .unwrap();
+        for _ in 0..4 {
+            assert!(connection.targets().await.unwrap().is_empty());
+        }
+        server.await.unwrap();
+    }
 }

@@ -1,5 +1,7 @@
 # Tool compatibility
 
+The table covers Chromium-based browsers. See [Firefox](#firefox) for its separate tool set.
+
 The [catalog](contracts/browser.json) preserves 38 DevTools 1.17.0 and 22 Extras
 1.0.0 input schemas. The resource timing tool is named `browser_shields_check`.
 **Default** and **Opt-in** indicate a working handler exercised on a local
@@ -46,7 +48,7 @@ remain to be verified. See [the workflow](tests/workflow.py) for actual assertio
 | select_frame | extras | M3 | read | index | selected frame | detached frame | Default |
 | new_incognito_page | extras | M3 | mutate | URL | private page | storage isolation | Opt-in |
 | browser_shields_check | extras | M3 | read | index | cross-origin resource timing observations | ambiguous signals | Default |
-| set_ai_indicator | extras | M3 | mutate | index | indicator state | disconnect cleanup | Opt-in |
+| set_ai_indicator | extras | M3 | mutate | index | indicator state | separate tab markers and hide | Opt-in |
 | move_cursor | extras | M3 | mutate | index | cursor position | hit testing | Opt-in |
 | cursor_click | extras | M3 | mutate | index | click result | overlay target | Opt-in |
 | emulate | devtools | M4 | mutate | ID | emulation settings | reset on disconnect | Opt-in |
@@ -83,8 +85,11 @@ remain to be verified. See [the workflow](tests/workflow.py) for actual assertio
   content uses an article or main element. URL waits inspect sanitized URLs.
   Network idle covers events observed after attachment.
 - Input supports standard fields and common keys. Field filling rejects password
-  inputs. Visual feedback uses one CDP highlight at a time. Labels and status
-  text are omitted. Selector-based cursor actions use the main viewport.
+  inputs. The AI cursor uses a temporary, non-interactive overlay in the main viewport.
+  Only cursor commands move the marker. The optional activity indicator
+  uses a non-interactive page border and badge. An optional Chromium extension
+  adds a native tab group label while preserving the website title. It expires
+  independently in each tab after 60 idle seconds.
 - File paths resolve directly under a configured directory. Outputs must be
   new files. Storage state uses a private JSON format with origin, local and
   session maps, and host cookies visible at the current URL. Import merges
@@ -112,3 +117,14 @@ remain to be verified. See [the workflow](tests/workflow.py) for actual assertio
 | `get_devtools_comments`, `resolve_devtools_comment` | The tested CDP interface exposes no comment thread API. A compatible DevTools frontend integration is needed. |
 | `lighthouse_audit` | A real Lighthouse engine and its report format are required. No engine ships with this binary. |
 | `performance_analyze_custom_track`, `performance_analyze_insight` | DevTools trace processing, custom track definitions and insight-set identifiers are unavailable in metadata-only traces. |
+
+## Firefox
+
+Firefox uses WebDriver BiDi. The server supports top-level HTTP(S) tabs and
+exposes `list_pages`, `select_page`, `get_page_text`, `query_elements`,
+`extract_reader_content`, `browser_batch`, `browser_pause`, and `browser_resume`.
+The `mutate` grant adds `scroll`, `set_ai_indicator`, `move_cursor`, and `cursor_click`. Identify tabs
+by URL because the context list omits titles. Use a CSS selector or viewport
+coordinates for pointer actions. The AI cursor hides after six idle seconds. Other tools require
+a Chromium-based browser. If Firefox starts after the server, restart the server
+to refresh discovery.

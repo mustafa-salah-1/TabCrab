@@ -24,18 +24,9 @@ const FIELD: &str = r#"function(value,expected){
  return true;
 }"#;
 
-const SCROLL: &str = r#"function(a,expected){
- if(location.href.split('#')[0]!==expected.split('#')[0])throw Error();
- const element=a.selector?document.querySelector(a.selector):document.scrollingElement;
- if(!element)throw Error();
- if(a.selector && !(a.direction && a.scrollContainer)) element.scrollIntoView({block:'center',behavior:'instant'});
- else {
-   const n=a.amount;
-   const [left,top]=({up:[0,-n],down:[0,n],left:[-n,0],right:[n,0],top:[0,-element.scrollHeight],bottom:[0,element.scrollHeight]})[a.direction||'down'];
-   element.scrollBy({top,left,behavior:'instant'});
- }
- return {x:element.scrollLeft,y:element.scrollTop,windowX:scrollX,windowY:scrollY};
-}"#;
+pub(super) const INDICATOR: &str = include_str!("indicator.js");
+pub(super) const CURSOR: &str = include_str!("cursor.js");
+pub(super) const MOTION: &str = include_str!("motion.js");
 
 const STYLES: &str = r#"function(a){
                 const styles=getComputedStyle(this);
@@ -202,6 +193,11 @@ impl Connection {
             "button":button,"buttons":if drag{1}else{0},"clickCount":count}),
         )
         .await?;
+        if kind == "mouseMoved"
+            && let Some(session) = self.events.lock().unwrap().sessions.get_mut(id)
+        {
+            session.pointer = Some(point);
+        }
         Ok(())
     }
 
@@ -322,7 +318,7 @@ impl Connection {
         let s = Some(id);
         let uid = &a["uid"];
         match call.name {
-            "scroll" => return self.invoke(id, frame, SCROLL, a.clone()).await,
+            "scroll" => return self.invoke(id, frame, MOTION, json!({"args":a})).await,
             "take_screenshot" => return self.screenshot(id, frame, a).await,
             "get_css_styles" => return self.element(id, frame, uid, STYLES, a).await,
             "upload_file" => {
@@ -404,8 +400,10 @@ impl Connection {
                 if call.name == "set_ai_indicator" {
                     return Ok(json!({"visible":a["visible"]}));
                 }
-                self.pointer(id, point, "none", 0, "mouseMoved", false)
-                    .await?;
+                if !visual {
+                    self.pointer(id, point, "none", 0, "mouseMoved", false)
+                        .await?;
+                }
                 if !matches!(call.name, "hover" | "move_cursor") {
                     let dest = if drag {
                         let (x, y, w, h) = self.rect(id, frame, &a["to_uid"]).await?;
@@ -449,54 +447,89 @@ impl Connection {
     }
 
     async fn visual(&self, id: &str, frame: &Frame, call: &Call<'_>) -> Result<(f64, f64)> {
-        let s = Some(id);
         let a = &call.args;
-        self.send(s, "DOM.enable", json!({})).await?;
-        self.send(s, "Overlay.enable", json!({})).await?;
-        if a["visible"] == false {
-            self.send(s, "Overlay.hideHighlight", json!({})).await?;
+        if call.name == "set_ai_indicator" {
+            self.invoke(id, frame, INDICATOR, indicator_args(a)?)
+                .await?;
             return Ok((0., 0.));
         }
-        let banner = call.name == "set_ai_indicator";
-        let (x, y) = if banner {
-            (0., 0.)
-        } else if let Some(selector) = a["selector"].as_str() {
-            let node = self
+        let target = self
+            .invoke(id, frame, MOTION, json!({"args":a,"pointer":true}))
+            .await?;
+        let end = (
+            target["x"].as_f64().ok_or(STALE)?,
+            target["y"].as_f64().ok_or(STALE)?,
+        );
+        let start = self.events.lock().unwrap().sessions[id].pointer.unwrap_or((
+            target["width"].as_f64().ok_or(STALE)? / 2.,
+            target["height"].as_f64().ok_or(STALE)? / 2.,
+        ));
+        let delta = (end.0 - start.0, end.1 - start.1);
+        let distance = delta.0.hypot(delta.1);
+        let duration = if target["smooth"] == true && distance > 1. {
+            (0.16 + distance * 0.0006).min(0.65)
+        } else {
+            0.
+        };
+        self.invoke(
+            id,
+            frame,
+            CURSOR,
+            json!({
+                "x":end.0,"y":end.1,"from":start,"duration":duration*1000.,
+                "label":a["label"]
+            }),
+        )
+        .await?;
+        let begin = Instant::now();
+        let mut ticker = tokio::time::interval(Duration::from_nanos(1_000_000_000 / 60));
+        ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        loop {
+            ticker.tick().await;
+            let t = if duration == 0. {
+                1.
+            } else {
+                (begin.elapsed().as_secs_f64() / duration).min(1.)
+            };
+            let ease = t * t * (3. - 2. * t);
+            let point = (start.0 + delta.0 * ease, start.1 + delta.1 * ease);
+            self.pointer(id, point, "none", 0, "mouseMoved", false)
+                .await?;
+            if t >= 1. {
+                break;
+            }
+        }
+        if call.name == "cursor_click" {
+            let check = self
                 .invoke(
                     id,
                     frame,
-                    "function(sel){
-                const node=document.querySelector(sel);
-                if(!node || window !== window.top) throw Error();
-                node.scrollIntoView({block:'center', inline:'center',behavior:'instant'});
-                const box=node.getBoundingClientRect();
-                const x=box.x+box.width/2, y=box.y+box.height/2;
-                if(!node.contains(document.elementFromPoint(x,y)))throw Error();
-                return [x,y];
-            }",
-                    json!(selector),
+                    MOTION,
+                    json!({"args":a,"pointer":true,"verify":true}),
                 )
                 .await?;
-            (
-                node[0].as_f64().ok_or(STALE)?,
-                node[1].as_f64().ok_or(STALE)?,
+            if check["x"] != target["x"] || check["y"] != target["y"] {
+                return Err(STALE);
+            }
+            self.invoke(
+                id,
+                frame,
+                CURSOR,
+                json!({"x":end.0,"y":end.1,"click":true,"label":a["label"]}),
             )
-        } else {
-            (
-                a["x"].as_f64().ok_or("Missing x")?,
-                a["y"].as_f64().ok_or("Missing y")?,
-            )
-        };
-        let color = a["color"]
-            .as_str()
-            .unwrap_or("#6366f1")
-            .trim_start_matches('#');
-        if color.len() != 6 || !color.is_ascii() {
-            return Err("Expected hex color");
+            .await?;
         }
-        let rgb = u32::from_str_radix(color, 16).map_err(|_| "Invalid color")?;
-        self.send(s,"Overlay.highlightRect",json!({"x":x as i32,"y":y as i32,"width":if banner{180}else{12},"height":if banner{6}else{12},
-            "color":{"r":rgb>>16,"g":(rgb>>8)&255,"b":rgb&255,"a":0.85}})).await?;
-        Ok((x, y))
+        Ok(end)
     }
+}
+
+pub(super) fn indicator_args(a: &Value) -> Result<Value> {
+    let color = a["color"]
+        .as_str()
+        .unwrap_or("#7340ed")
+        .trim_start_matches('#');
+    if color.len() != 6 || !color.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err("Expected hex color");
+    }
+    Ok(json!({"visible":a["visible"]!=false,"color":format!("#{color}"),"status":a["status"]}))
 }

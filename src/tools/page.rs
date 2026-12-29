@@ -76,10 +76,10 @@ async function readPage(operation, args, expected, remaining) {
     for (const el of pool) {
       if (elements.length >= args.limit) break;
       if (++scanned > 10000) return {error: "limit"};
-      if (el.closest("#__browser_ai_border_overlay__,script,style,template,[contenteditable]")) continue;
+      if (el.closest("#__browser_ai_border_overlay__,[data-browser-mcp-cursor],[data-browser-mcp-indicator],script,style,template,[contenteditable]")) continue;
       const shown = visible(el);
       const field = el.matches("input,textarea,select");
-      const text = field || !shown || el.querySelector("textarea,select,[contenteditable],#__browser_ai_border_overlay__")
+      const text = field || !shown || el.querySelector("textarea,select,[contenteditable],#__browser_ai_border_overlay__,[data-browser-mcp-cursor],[data-browser-mcp-indicator]")
         ? "" : redact((el.innerText || "").trim());
       if (needle && !text.toLowerCase().includes(needle)) continue;
       const box = el.getBoundingClientRect();
@@ -109,7 +109,7 @@ async function readPage(operation, args, expected, remaining) {
 
   function excluded(el) {
     if (reader && el.matches("nav,aside,footer,[role=navigation]")) return true;
-    if (el.matches("script,style,noscript,template,svg,input,textarea,select,iframe,object,embed,[contenteditable],#__browser_ai_border_overlay__"))
+    if (el.matches("script,style,noscript,template,svg,input,textarea,select,iframe,object,embed,[contenteditable],#__browser_ai_border_overlay__,[data-browser-mcp-cursor],[data-browser-mcp-indicator]"))
       return true;
     if (waiting && !args.visible) return false;
     const style = getComputedStyle(el);

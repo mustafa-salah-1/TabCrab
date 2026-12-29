@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Browser MCP • Tab labels",
+  "version": "0.1.0",
+  "description": "Show a purple AI working now group beside each tab marked by Browser MCP.",
+  "permissions": ["tabGroups", "storage", "alarms"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [{
+    "matches": ["http://*/*", "https://*/*"],
+    "js": ["marker.js"],
+    "run_at": "document_start"
+  }]
+}

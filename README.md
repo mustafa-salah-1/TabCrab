@@ -3,7 +3,7 @@
 **Let your AI assistant read and interact with the browser you already have open.**
 
 Browser MCP is a small Rust server for the Model Context Protocol (MCP). It connects
-tools like Codex and Claude Code to a running Chromium-based browser. Open a page
+tools like Codex and Claude Code to Chrome, Brave, Edge, or Firefox (limited support). Open a page
 yourself, then ask your assistant to summarize it, inspect a layout, or test a form.
 
 [Quick start](#quick-start) · [Permissions](#permissions) · [Tool guide](#tool-guide) · [Troubleshooting](#troubleshooting) · [Compatibility](COMPATIBILITY.md)
@@ -16,8 +16,8 @@ yourself, then ask your assistant to summarize it, inspect a layout, or test a f
 | “Take a screenshot of the dashboard.” | `sensitive` |
 
 Your MCP client starts one executable and talks to it over standard input and
-output. The server connects to the browser on the same machine using the Chrome
-DevTools Protocol (CDP). Once built, it runs without Node.js, Rust, a browser
+output. The server connects to the browser on the same machine using CDP for Chromium-based
+browsers or WebDriver BiDi for Firefox. Once built, it runs without Node.js, Rust, a browser
 extension, or a background service.
 
 > [!IMPORTANT]
@@ -91,9 +91,28 @@ Expect the title **Example Domain** and a short explanation that the domain is
 for documentation examples. Approve the browser connection if prompted.
 This uses `list_pages` and `get_page_text` and needs no extra permissions.
 
+## Choosing a browser
+
+To reuse a running browser, omit `--userDataDir` and set `args = []`. With no
+profile or endpoint configured, Browser MCP checks reachable debugging profiles
+in this order and keeps the selected profile for the server session.
+
+**Chrome → Brave → Edge → Firefox → Chromium → Vivaldi**
+
+To choose one browser, set `args = ["--browser", "brave"]` in TOML or
+`"args": ["--browser", "brave"]` in JSON. Use lowercase browser names.
+The same names work in `BROWSER_NAME`. Remove old profile and endpoint overrides
+when switching. Restart the MCP server to change browsers. The server connects
+to an existing debugging session. It never launches or closes your browser.
+
+Firefox needs WebDriver BiDi enabled. On Linux, start a dedicated profile with
+`firefox --profile /absolute/path/to/existing-profile --remote-debugging-port 0`.
+For custom paths, pass both `--browser firefox` and `--userDataDir PATH`.
+See [Firefox support](COMPATIBILITY.md#firefox) for available tools.
+
 ## Permissions
 
-The default configuration exposes **16 tools** for reading pages, waiting for
+On Chromium-based browsers the default configuration exposes **16 tools** for reading pages, waiting for
 changes, and managing the connection. To let your assistant click or type,
 grant `mutate` for a single test site. The example below assumes your app is
 running at `http://127.0.0.1:8080`.
@@ -151,9 +170,55 @@ The encoder is only invoked when stopping a recording.
 
 </details>
 
+### One approval per MCP session on Linux
+
+Set `BROWSER_CONSENT=session` in the server environment to show a local
+**Allow / Deny** dialog on the first browser operation. This requires
+`/usr/bin/zenity` and a graphical desktop. The server remembers either decision
+until the MCP process exits. Closing the dialog, timing out, or failing to
+launch it blocks access. Restart the server to reconsider. Browser connection
+prompts and client approvals are separate.
+
+Allow enables the configured grants on supported tools. For full access in a
+trusted, disposable test profile, the following example uses a private existing
+file directory and optional FFmpeg. Replace both paths with your own.
+The wildcard permits privileged actions on **every HTTP(S) site** in the profile.
+
+```toml
+[mcp_servers.browser.env]
+BROWSER_CONSENT = "session"
+BROWSER_ALLOW = "mutate,sensitive,network,script,file"
+BROWSER_ORIGIN = "*"
+BROWSER_FILE_ROOT = "/absolute/path/to/private-directory"
+BROWSER_FFMPEG = "/usr/bin/ffmpeg"
+```
+
+Without `BROWSER_CONSENT`, configured grants take effect immediately.
+Isolated context and file restrictions still apply after approval.
+
+### Rely on a browser’s own connection prompt
+
+When a trusted Chromium profile already asks for permission on each debugging
+connection, you can suppress the extra Linux dialog for **only that profile**.
+Keep `BROWSER_CONSENT = "session"` and set `BROWSER_NATIVE_PROMPT_PROFILE` to
+the exact absolute user data directory containing `DevToolsActivePort`. Choose
+the profile explicitly with `--userDataDir` or let discovery pin it at startup.
+Direct WebSocket endpoints, Firefox and other profiles keep the session dialog.
+
+This setting preauthorizes the configured grants for the matching profile.
+The server cannot tell whether a browser will prompt. Only use it with a
+trusted client and a browser that requires approval. A browser started with an
+unattended debugging port may allow immediate access. Remove the setting and
+restart the MCP client to restore the extra prompt.
+
+Keep the MCP client running. Calls reuse one connection. A new connection
+can require another approval after a restart, cancellation, pause or disconnect.
+No browser approval is stored or replayed. If the browser declines a connection
+or times out, the server does not retry that handshake automatically.
+
 ## Tool guide
 
-Browser MCP implements 55 of the 60 tools in the [reference catalog](contracts/browser.json)
+On Chromium-based browsers, Browser MCP implements 55 of the 60 tools in the [reference catalog](contracts/browser.json)
 and adds `browser_batch`, `snapshot_changes`, `browser_pause`, and `browser_resume`.
 The [compatibility matrix](COMPATIBILITY.md) lists the grants each tool needs
 and the five remaining gaps in Lighthouse, DevTools comments, and trace analysis.
@@ -176,13 +241,51 @@ and the five remaining gaps in Lighthouse, DevTools comments, and trace analysis
 {"steps":[{"name":"list_pages"},{"name":"get_page_text","arguments":{"selector":"main","maxLength":2000}}]}
 ```
 
+### Smooth scrolling and pointer movement
+
+Use a single `scroll` call for the whole distance, for example
+`{"direction":"down","amount":800}`. The browser animates the scroll and returns
+the final position. Use `move_cursor` to hover or `cursor_click` to move and
+click in one call. If the target moves before the click, inspect the page again.
+Hidden pages and users who prefer reduced motion get immediate movement.
+
+The violet AI pointer moves only on `move_cursor` and `cursor_click`. Your mouse
+remains independent. A ripple marks each click. The overlay ignores clicks,
+stays out of page text, and disappears after six idle seconds. Use
+`set_ai_indicator` with `visible: false` to hide the pointer and tab marker.
+
+### Mark tabs as you work
+
+Set `BROWSER_TAB_MARKERS = "1"` in the server environment alongside the
+`mutate` grant. Each page you work on gets a temporary violet border and
+an **AI working now** badge. This includes reads inside the granted origin.
+Listing tabs leaves them unchanged. Website titles stay intact.
+
+**Optional native tab labels for Brave, Chrome and Edge**
+
+1. Keep the [extension folder](extension/) in a permanent location.
+2. Open `brave://extensions`, `chrome://extensions` or `edge://extensions`.
+3. Enable **Developer mode**, click **Load unpacked**, and select the folder
+   containing `manifest.json`. Refresh any tabs that were already open.
+
+The extension uses a purple, single-tab group named **AI working now** beside
+each marked tab. Pinned tabs and existing groups keep their current layout.
+The extension watches for a marker on HTTP(S) pages and sends a boolean to
+its local worker. A website can imitate this visual cue. It never grants access.
+No titles, URLs or page content are sent to a remote service.
+
+Markers expire after 60 idle seconds, subject to browser timer throttling.
+Use `set_ai_indicator` with `visible: false` for immediate removal. Renaming,
+recoloring or adding another tab to an AI group keeps it as a user group.
+Firefox and browsers without the extension retain the in-page badge.
+
 ## Troubleshooting
 
 | What you see | What to check |
 | --- | --- |
 | The client cannot start the server | Use the full executable path printed in step 1. |
-| `No valid DevToolsActivePort` | Start the browser with both flags from step 2. Point `--userDataDir` at the directory containing the file, one level above `Default`. |
-| Multiple profiles found | Set `--userDataDir` explicitly and check for a conflicting `BROWSER_CDP_URL`. |
+| `No reachable browser profile` | Start the browser with both flags from step 2. Point `--userDataDir` at the directory containing the file, one level above `Default`. |
+| Wrong profile selected | Set `--userDataDir` explicitly and check for a conflicting `BROWSER_CDP_URL`. |
 | A tab is missing | Open an HTTP or HTTPS page. Internal browser pages are excluded. |
 | A tool is missing | Check the [permission requirements](COMPATIBILITY.md) and restart the client after editing its configuration. |
 | A page or element reference stopped working | Run `list_pages` again and take a fresh `take_snapshot` before interacting. |
@@ -193,14 +296,14 @@ and the five remaining gaps in Lighthouse, DevTools comments, and trace analysis
 The server checks `BROWSER_CDP_URL`, then `--userDataDir PATH`, then
 `BROWSER_USER_DATA_DIR`, then common Chromium profile locations on Linux,
 macOS and Windows. Set a user data root containing `DevToolsActivePort`.
-Multiple detected profiles require an explicit choice. Discovery stays pinned
+Discovery stays pinned
 to that profile across restarts. A direct `ws://127.0.0.1:PORT/devtools/browser/ID`
 endpoint can change on restart. Keep it private. Older vendor-specific environment
 variables are ignored.
 
 Use `browser_pause` to interrupt work and disconnect, then `browser_resume`.
 After a disconnect call `list_pages` again. Disconnects discard temporary
-contexts, session overrides, overlays and interception rules. Ordinary browser
+contexts, session overrides and interception rules. The cursor expires on its idle timer. Ordinary browser
 tabs stay open. The server serializes calls per client. Limits include 128 tabs,
 4 MiB CDP messages, 4,096-byte selectors, 100,000 UTF-16 text units, 30-second
 waits and 35 seconds per MCP call including batches.
@@ -245,6 +348,7 @@ export BROWSER_BIN=/absolute/path/to/chrome
 scripts/check.sh
 scripts/package.sh
 python3 tests/clients.py
+python3 tests/firefox.py
 PREVIOUS_BIN=/absolute/path/to/earlier/browser-mcp python3 tests/package.py
 ```
 

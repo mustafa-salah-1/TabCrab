@@ -46,6 +46,7 @@ pub struct Access {
     origin: OriginScope,
     root: Option<PathBuf>,
     pub encoder: Option<PathBuf>,
+    pub tab_markers: bool,
 }
 
 fn parse_origin(value: &str) -> Result<OriginScope> {
@@ -97,6 +98,8 @@ impl Access {
             access.encoder = Some(path);
             access.grants.insert("encoder".into());
         }
+        access.tab_markers =
+            access.has("mutate") && env::var("BROWSER_TAB_MARKERS").as_deref() == Ok("1");
         Ok(access)
     }
 

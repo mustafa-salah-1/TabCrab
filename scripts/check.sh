@@ -11,6 +11,9 @@ python3 tests/contracts.py
 if [[ -n "${BROWSER_BIN:-}" ]]; then
     python3 tests/live.py
     python3 tests/workflow.py
+    python3 tests/motion.py
+    python3 tests/markers.py
+    python3 tests/consent.py
 else
     printf '%s\n' 'Live checks skipped. Set BROWSER_BIN to a Chromium-based executable.'
 fi

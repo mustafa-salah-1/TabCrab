@@ -4,6 +4,7 @@ mod cdp;
 mod developer;
 mod document;
 mod events;
+pub(crate) mod firefox;
 mod state;
 
 use crate::{Result, config::Config, policy, tools::Call};
@@ -98,6 +99,29 @@ impl Tabs {
     }
 }
 
+impl Connection {
+    // Visual feedback is best-effort. Never turn a completed write into a retry.
+    async fn mark_tab(&mut self, page: &Target) -> Result<()> {
+        if !self.access.tab_markers || self.access.check(&page.url).is_err() {
+            return Ok(());
+        }
+        if self.firefox {
+            self.invoke_bidi(page, actions::INDICATOR, json!([{}, page.url]))
+                .await?;
+        } else {
+            let id = self.attach(page).await?;
+            if self.events.lock().unwrap().sessions[&id].dialog {
+                return Ok(());
+            }
+            let frames = self.frames_for(&id).await?;
+            let top = frames.first().ok_or(STALE)?;
+            self.access.check(&top.url)?;
+            self.invoke(&id, top, actions::INDICATOR, json!({})).await?;
+        }
+        Ok(())
+    }
+}
+
 pub struct Browser {
     config: Config,
     access: policy::Access,
@@ -106,6 +130,18 @@ pub struct Browser {
 }
 
 impl Browser {
+    pub async fn uses_native_prompt(&mut self) -> bool {
+        let Some(path) = std::env::var_os("BROWSER_NATIVE_PROMPT_PROFILE") else {
+            return false;
+        };
+        // The browser may have started after MCP discovery. Resolve the profile
+        // before deciding which consent dialog applies, without opening a WebSocket.
+        if matches!(&self.config, Config::Profiles(paths) if paths.len() > 1) {
+            let _ = self.config.endpoint().await;
+        }
+        self.config.pinned_cdp_profile(std::path::Path::new(&path))
+    }
+
     pub fn disconnect(&mut self) {
         self.connection = None
     }
@@ -123,6 +159,7 @@ impl Browser {
         let listing = call.name == "list_pages";
         // Taking ownership closes the socket and detaches sessions on cancellation,
         // timeout or a protocol error. No operation is replayed except discovery.
+        let reusing = self.connection.is_some();
         let mut connection = match self.connection.take() {
             Some(connection) => connection,
             None => {
@@ -134,7 +171,7 @@ impl Browser {
             }
         };
         let targets = match connection.targets().await {
-            Err(cdp::LOST) if listing => {
+            Err(cdp::LOST) if listing && reusing => {
                 self.tabs.entries.clear();
                 connection = Connection::connect(&mut self.config, &self.access).await?;
                 connection.targets().await?
@@ -165,6 +202,9 @@ impl Browser {
                 .map(|(text, pages)| (text, Some(pages)));
         }
         let a = &call.args;
+        if connection.firefox && !firefox::supported(call.name) {
+            return Err("Tool unavailable on Firefox");
+        }
         if matches!(call.name, "new_page" | "new_incognito_page") {
             let url = a["url"].as_str().ok_or("Missing URL")?;
             self.access.check(url)?;
@@ -222,6 +262,7 @@ impl Browser {
                         tokio::time::sleep(std::time::Duration::from_millis(50)).await;
                         continue;
                     }
+                    let _ = connection.mark_tab(page).await;
                     self.tabs.refresh(&updated);
                     if a["background"] != true {
                         self.tabs.selected = self
@@ -250,6 +291,15 @@ impl Browser {
         let target = self.tabs.resolve(targets, index)?;
         if call.privileged {
             self.access.check(&target.url)?
+        }
+        if !matches!(
+            call.name,
+            "close_page" | "handle_dialog" | "set_ai_indicator" | "navigate_page"
+        ) {
+            let _ = connection.mark_tab(target).await;
+        }
+        if connection.firefox && call.name != "select_page" {
+            return connection.firefox_call(target, &call).await;
         }
         if matches!(call.name, "open_devtools" | "reveal_in_devtools") {
             let mut params = json!({"targetId":target.id});
@@ -313,9 +363,19 @@ impl Browser {
         }
         if call.name == "select_page" {
             if a["bringToFront"] == true {
-                connection
-                    .send(None, "Target.activateTarget", json!({"targetId":target.id}))
-                    .await?;
+                if connection.firefox {
+                    connection
+                        .send(
+                            None,
+                            "browsingContext.activate",
+                            json!({"context":target.id}),
+                        )
+                        .await?;
+                } else {
+                    connection
+                        .send(None, "Target.activateTarget", json!({"targetId":target.id}))
+                        .await?;
+                }
             }
             self.tabs.selected = call.page_id;
             return self
@@ -324,6 +384,9 @@ impl Browser {
                 .map(|(text, pages)| (text, Some(pages)));
         }
         let value = connection.document(target, &call).await?;
+        if call.name == "navigate_page" {
+            let _ = connection.mark_tab(target).await;
+        }
         let text = serde_json::to_string_pretty(&value).map_err(|_| "Invalid document response")?;
         if call.name == "take_snapshot"
             && let Some(path) = a["filePath"].as_str()

@@ -14,6 +14,7 @@ pub struct Events {
 
 #[derive(Default)]
 pub struct Session {
+    pub pointer: Option<(f64, f64)>,
     pub pending: HashSet<String>,
     pub activity: Option<Instant>,
     pub dialog: bool,

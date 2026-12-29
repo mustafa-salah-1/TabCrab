@@ -1,0 +1,22 @@
+<!doctype html>
+<title>Motion test</title>
+<style>
+  body { height: 2200px }
+  button { appearance: none; background: white; border: 1px solid black }
+  #target, #shifting, #counts { position: fixed; top: 60px; left: 50% }
+  #shifting { top: 150px }
+  #counts { top: 10px }
+  #box { height: 100px; overflow: auto }
+</style>
+<h1>Motion test</h1>
+<div id="box"><div style="height:500px"></div></div>
+<button id="target">Click</button>
+<button id="shifting" onmouseenter="this.style.top='250px'">Moving target</button>
+<div id="counts"></div>
+<script>
+  const scrolls = new Set(), moves = new Set();
+  let clicks = 0;
+  onscroll = () => scrolls.add(scrollY);
+  onmousemove = e => moves.add([e.clientX, e.clientY].join());
+  onclick = () => counts.textContent = [scrolls.size, moves.size, ++clicks].join(' ');
+</script>

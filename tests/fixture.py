@@ -3,6 +3,7 @@ from pathlib import Path
 from threading import Event, Thread
 
 PAGE = Path(__file__).with_name("page.html").read_bytes()
+MOTION = Path(__file__).with_name("motion.html").read_bytes()
 
 
 class Fixture(BaseHTTPRequestHandler):
@@ -23,6 +24,7 @@ class Fixture(BaseHTTPRequestHandler):
             return
         pages = {
             "/": PAGE,
+            "/motion": MOTION,
             "/frame": f'<iframe src="{self.server.other}/inner"></iframe>'.encode(),
             "/inner": b"<p>Nested fixture</p>",
             "/next": b"<title>Next</title><p>Replacement fixture</p>",
