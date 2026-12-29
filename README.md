@@ -105,7 +105,9 @@ this configuration enables navigation and input for one local test site.
 | `script` | Inline functions and logpoints with both `mutate` and `sensitive` |
 
 Use comma-separated grants. Any grant requires `BROWSER_ORIGIN` set to one
-HTTP(S) origin. It limits privileged operations and requested destinations.
+HTTP(S) origin (or `*` to allow any HTTP(S) origin while still blocking
+internal browser URLs, credentials in URLs, and password fields). It limits
+privileged operations and requested destinations.
 Pages can still make requests, follow redirects or contain third-party frames.
 Use a profile dedicated to the approved task. Keep the file directory private
 and free of concurrent writers. Output files must be new. Session data, scripts,

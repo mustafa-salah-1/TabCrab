@@ -32,12 +32,31 @@ pub fn title(raw: &str) -> String {
 use crate::Result;
 use std::{collections::HashSet, env, path::PathBuf};
 
+#[derive(Clone, Default, PartialEq, Eq)]
+enum OriginScope {
+    #[default]
+    None,
+    Single(String),
+    AnyHttp,
+}
+
 #[derive(Clone, Default)]
 pub struct Access {
     grants: HashSet<String>,
-    origin: Option<String>,
+    origin: OriginScope,
     root: Option<PathBuf>,
     pub encoder: Option<PathBuf>,
+}
+
+fn parse_origin(value: &str) -> Result<OriginScope> {
+    if value.trim() == "*" {
+        return Ok(OriginScope::AnyHttp);
+    }
+    let url = http(value)?;
+    if url.path() != "/" || url.query().is_some() || url.fragment().is_some() {
+        return Err("BROWSER_ORIGIN must be a single HTTP(S) origin or *");
+    }
+    Ok(OriginScope::Single(url.origin().ascii_serialization()))
 }
 
 impl Access {
@@ -59,11 +78,7 @@ impl Access {
         if !access.grants.is_empty() {
             let value = env::var("BROWSER_ORIGIN")
                 .map_err(|_| "Set BROWSER_ORIGIN for privileged access")?;
-            let url = http(&value)?;
-            if url.path() != "/" || url.query().is_some() || url.fragment().is_some() {
-                return Err("BROWSER_ORIGIN must be a single HTTP(S) origin");
-            }
-            access.origin = Some(url.origin().ascii_serialization());
+            access.origin = parse_origin(&value)?;
         }
         if access.has("file") {
             let dir = env::var_os("BROWSER_FILE_ROOT")
@@ -90,10 +105,12 @@ impl Access {
     }
 
     pub fn check(&self, raw: &str) -> Result<()> {
-        if self.origin.as_deref() != Some(&http(raw)?.origin().ascii_serialization()) {
-            return Err("Outside the granted origin");
+        let origin = http(raw)?.origin().ascii_serialization();
+        match &self.origin {
+            OriginScope::AnyHttp => Ok(()),
+            OriginScope::Single(allowed) if allowed == &origin => Ok(()),
+            _ => Err("Outside the granted origin"),
         }
-        Ok(())
     }
 
     pub fn path(&self, raw: &str, new: bool) -> Result<PathBuf> {
@@ -159,5 +176,32 @@ mod tests {
             "https://example.org/a"
         );
         assert_eq!(title("Cookie: test"), "[redacted]");
+    }
+
+    #[test]
+    fn origin_scope_restricts_or_allows_only_http_urls() {
+        let single = Access {
+            origin: parse_origin("https://example.org").unwrap(),
+            ..Default::default()
+        };
+        assert!(single.check("https://example.org/path").is_ok());
+        assert!(single.check("https://other.example/path").is_err());
+
+        let any = Access {
+            origin: parse_origin("*").unwrap(),
+            ..Default::default()
+        };
+        assert!(any.check("https://example.org/path").is_ok());
+        assert!(any.check("http://127.0.0.1:3000/").is_ok());
+        for blocked in [
+            "browser://password-manager",
+            "chrome://settings/autofill",
+            "file:///Login%20Data",
+            "https://user:pass@example.org/",
+            "javascript:alert(1)",
+        ] {
+            assert!(any.check(blocked).is_err(), "{blocked}");
+        }
+        assert!(parse_origin("https://example.org/subpath").is_err());
     }
 }
