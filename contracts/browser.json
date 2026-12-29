@@ -1,8 +1,13 @@
 {
-  "server": "brave-devtools",
-  "version": "1.17.0",
+  "server": "browser",
+  "version": "0.1.0",
+  "sources": {
+    "browser-devtools": "1.17.0",
+    "browser-extras": "1.0.0"
+  },
   "tools": [
     {
+      "source": "browser-devtools",
       "name": "click",
       "inputSchema": {
         "type": "object",
@@ -33,6 +38,7 @@
       }
     },
     {
+      "source": "browser-devtools",
       "name": "close_page",
       "inputSchema": {
         "type": "object",
@@ -50,6 +56,7 @@
       }
     },
     {
+      "source": "browser-devtools",
       "name": "drag",
       "inputSchema": {
         "type": "object",
@@ -81,6 +88,7 @@
       }
     },
     {
+      "source": "browser-devtools",
       "name": "emulate",
       "inputSchema": {
         "type": "object",
@@ -169,6 +177,7 @@
       }
     },
     {
+      "source": "browser-devtools",
       "name": "evaluate_script",
       "inputSchema": {
         "type": "object",
@@ -222,6 +231,7 @@
       }
     },
     {
+      "source": "browser-devtools",
       "name": "fill",
       "inputSchema": {
         "type": "object",
@@ -253,6 +263,7 @@
       }
     },
     {
+      "source": "browser-devtools",
       "name": "fill_form",
       "inputSchema": {
         "type": "object",
@@ -297,6 +308,7 @@
       }
     },
     {
+      "source": "browser-devtools",
       "name": "get_console_message",
       "inputSchema": {
         "type": "object",
@@ -319,6 +331,7 @@
       }
     },
     {
+      "source": "browser-devtools",
       "name": "get_css_styles",
       "inputSchema": {
         "type": "object",
@@ -362,6 +375,7 @@
       }
     },
     {
+      "source": "browser-devtools",
       "name": "get_devtools_comments",
       "inputSchema": {
         "type": "object",
@@ -389,6 +403,7 @@
       }
     },
     {
+      "source": "browser-devtools",
       "name": "get_network_request",
       "inputSchema": {
         "type": "object",
@@ -418,6 +433,7 @@
       }
     },
     {
+      "source": "browser-devtools",
       "name": "handle_dialog",
       "inputSchema": {
         "type": "object",
@@ -448,6 +464,7 @@
       }
     },
     {
+      "source": "browser-devtools",
       "name": "hover",
       "inputSchema": {
         "type": "object",
@@ -474,6 +491,7 @@
       }
     },
     {
+      "source": "browser-devtools",
       "name": "lighthouse_audit",
       "inputSchema": {
         "type": "object",
@@ -513,6 +531,7 @@
       }
     },
     {
+      "source": "browser-devtools",
       "name": "list_console_messages",
       "inputSchema": {
         "type": "object",
@@ -581,6 +600,7 @@
       }
     },
     {
+      "source": "browser-devtools",
       "name": "list_network_requests",
       "inputSchema": {
         "type": "object",
@@ -642,6 +662,7 @@
       }
     },
     {
+      "source": "browser-devtools",
       "name": "list_pages",
       "inputSchema": {
         "type": "object",
@@ -651,6 +672,7 @@
       }
     },
     {
+      "source": "browser-devtools",
       "name": "navigate_page",
       "inputSchema": {
         "type": "object",
@@ -704,6 +726,7 @@
       }
     },
     {
+      "source": "browser-devtools",
       "name": "new_page",
       "inputSchema": {
         "type": "object",
@@ -735,6 +758,7 @@
       }
     },
     {
+      "source": "browser-devtools",
       "name": "open_devtools",
       "inputSchema": {
         "type": "object",
@@ -752,6 +776,7 @@
       }
     },
     {
+      "source": "browser-devtools",
       "name": "performance_analyze_custom_track",
       "inputSchema": {
         "type": "object",
@@ -802,6 +827,7 @@
       }
     },
     {
+      "source": "browser-devtools",
       "name": "performance_analyze_insight",
       "inputSchema": {
         "type": "object",
@@ -829,6 +855,7 @@
       }
     },
     {
+      "source": "browser-devtools",
       "name": "performance_start_trace",
       "inputSchema": {
         "type": "object",
@@ -864,6 +891,7 @@
       }
     },
     {
+      "source": "browser-devtools",
       "name": "performance_stop_trace",
       "inputSchema": {
         "type": "object",
@@ -885,6 +913,7 @@
       }
     },
     {
+      "source": "browser-devtools",
       "name": "press_key",
       "inputSchema": {
         "type": "object",
@@ -911,6 +940,7 @@
       }
     },
     {
+      "source": "browser-devtools",
       "name": "resize_page",
       "inputSchema": {
         "type": "object",
@@ -942,6 +972,7 @@
       }
     },
     {
+      "source": "browser-devtools",
       "name": "resolve_devtools_comment",
       "inputSchema": {
         "type": "object",
@@ -968,6 +999,7 @@
       }
     },
     {
+      "source": "browser-devtools",
       "name": "reveal_in_devtools",
       "inputSchema": {
         "type": "object",
@@ -997,6 +1029,7 @@
       }
     },
     {
+      "source": "browser-devtools",
       "name": "screencast_start",
       "inputSchema": {
         "type": "object",
@@ -1022,6 +1055,7 @@
       }
     },
     {
+      "source": "browser-devtools",
       "name": "screencast_stop",
       "inputSchema": {
         "type": "object",
@@ -1039,6 +1073,7 @@
       }
     },
     {
+      "source": "browser-devtools",
       "name": "select_page",
       "inputSchema": {
         "type": "object",
@@ -1060,6 +1095,7 @@
       }
     },
     {
+      "source": "browser-devtools",
       "name": "set_logpoints",
       "inputSchema": {
         "type": "object",
@@ -1085,6 +1121,7 @@
       }
     },
     {
+      "source": "browser-devtools",
       "name": "take_heapsnapshot",
       "inputSchema": {
         "type": "object",
@@ -1107,6 +1144,7 @@
       }
     },
     {
+      "source": "browser-devtools",
       "name": "take_screenshot",
       "inputSchema": {
         "type": "object",
@@ -1156,6 +1194,7 @@
       }
     },
     {
+      "source": "browser-devtools",
       "name": "take_snapshot",
       "inputSchema": {
         "type": "object",
@@ -1181,6 +1220,7 @@
       }
     },
     {
+      "source": "browser-devtools",
       "name": "type_text",
       "inputSchema": {
         "type": "object",
@@ -1207,6 +1247,7 @@
       }
     },
     {
+      "source": "browser-devtools",
       "name": "upload_file",
       "inputSchema": {
         "type": "object",
@@ -1242,6 +1283,7 @@
       }
     },
     {
+      "source": "browser-devtools",
       "name": "wait_for",
       "inputSchema": {
         "type": "object",
@@ -1276,6 +1318,716 @@
           "text"
         ],
         "additionalProperties": false
+      }
+    },
+    {
+      "source": "browser-extras",
+      "name": "scroll",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "pageIndex": {
+            "description": "0-based tab index (defaults to the active non-devtools tab).",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "direction": {
+            "description": "Direction to scroll.",
+            "type": "string",
+            "enum": [
+              "down",
+              "up",
+              "left",
+              "right",
+              "top",
+              "bottom"
+            ]
+          },
+          "amount": {
+            "default": 600,
+            "description": "Pixels to scroll for up/down/left/right (default 600).",
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "selector": {
+            "description": "CSS selector of an element to scroll into view (or container to scroll).",
+            "type": "string"
+          },
+          "scrollContainer": {
+            "default": false,
+            "description": "If true and selector+direction are given, scroll inside that element instead of scrolling it into view.",
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    {
+      "source": "browser-extras",
+      "name": "wait_for_condition",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "pageIndex": {
+            "description": "0-based tab index (defaults to the active non-devtools tab).",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "selector",
+              "url",
+              "network_idle"
+            ],
+            "description": "Type of condition to wait for."
+          },
+          "selector": {
+            "description": "CSS selector (required when type='selector').",
+            "type": "string"
+          },
+          "state": {
+            "default": "visible",
+            "description": "Expected state when type='selector'.",
+            "type": "string",
+            "enum": [
+              "visible",
+              "hidden",
+              "attached",
+              "detached"
+            ]
+          },
+          "urlPattern": {
+            "description": "Substring or regex pattern to match against page URL when type='url'.",
+            "type": "string"
+          },
+          "idleTimeMs": {
+            "default": 500,
+            "description": "Quiet period in ms for network_idle (default 500).",
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 9007199254740991
+          },
+          "timeoutMs": {
+            "default": 15000,
+            "description": "Maximum wait timeout in ms (default 15000).",
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "type"
+        ]
+      }
+    },
+    {
+      "source": "browser-extras",
+      "name": "get_page_text",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "pageIndex": {
+            "description": "0-based tab index (defaults to the active non-devtools tab).",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "selector": {
+            "description": "Optional CSS selector to scope extraction (defaults to document.body).",
+            "type": "string"
+          },
+          "format": {
+            "default": "markdown",
+            "description": "Output format: plain text or lightweight markdown.",
+            "type": "string",
+            "enum": [
+              "text",
+              "markdown"
+            ]
+          },
+          "maxLength": {
+            "default": 20000,
+            "description": "Maximum characters to return (default 20000).",
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      }
+    },
+    {
+      "source": "browser-extras",
+      "name": "extract_reader_content",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "pageIndex": {
+            "description": "0-based tab index (defaults to the active non-devtools tab).",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "maxLength": {
+            "default": 20000,
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      }
+    },
+    {
+      "source": "browser-extras",
+      "name": "query_elements",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "pageIndex": {
+            "description": "0-based tab index (defaults to the active non-devtools tab).",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "selector": {
+            "description": "CSS selector to match.",
+            "type": "string"
+          },
+          "text": {
+            "description": "Case-insensitive visible text substring to match.",
+            "type": "string"
+          },
+          "limit": {
+            "default": 25,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        }
+      }
+    },
+    {
+      "source": "browser-extras",
+      "name": "get_cookies",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "pageIndex": {
+            "description": "0-based tab index (defaults to the active non-devtools tab).",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "urls": {
+            "description": "Optional list of URLs to query cookies for.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "domain": {
+            "description": "Optional domain substring filter.",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "source": "browser-extras",
+      "name": "set_cookie",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "pageIndex": {
+            "description": "0-based tab index (defaults to the active non-devtools tab).",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "name": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "domain": {
+            "type": "string"
+          },
+          "path": {
+            "default": "/",
+            "type": "string"
+          },
+          "httpOnly": {
+            "default": false,
+            "type": "boolean"
+          },
+          "secure": {
+            "default": false,
+            "type": "boolean"
+          },
+          "sameSite": {
+            "type": "string",
+            "enum": [
+              "Strict",
+              "Lax",
+              "None"
+            ]
+          },
+          "expires": {
+            "description": "Unix timestamp in seconds.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "value"
+        ]
+      }
+    },
+    {
+      "source": "browser-extras",
+      "name": "clear_cookies",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "pageIndex": {
+            "description": "0-based tab index (defaults to the active non-devtools tab).",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "name": {
+            "description": "Optional exact cookie name to delete.",
+            "type": "string"
+          },
+          "domain": {
+            "description": "Optional domain substring filter.",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "source": "browser-extras",
+      "name": "get_storage",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "pageIndex": {
+            "description": "0-based tab index (defaults to the active non-devtools tab).",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "storageType": {
+            "default": "localStorage",
+            "type": "string",
+            "enum": [
+              "localStorage",
+              "sessionStorage"
+            ]
+          },
+          "key": {
+            "description": "Optional specific key to read.",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "source": "browser-extras",
+      "name": "set_storage",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "pageIndex": {
+            "description": "0-based tab index (defaults to the active non-devtools tab).",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "storageType": {
+            "default": "localStorage",
+            "type": "string",
+            "enum": [
+              "localStorage",
+              "sessionStorage"
+            ]
+          },
+          "action": {
+            "default": "set",
+            "type": "string",
+            "enum": [
+              "set",
+              "remove",
+              "clear"
+            ]
+          },
+          "key": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "source": "browser-extras",
+      "name": "export_storage_state",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "pageIndex": {
+            "description": "0-based tab index (defaults to the active non-devtools tab).",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "filePath": {
+            "description": "Optional path to save the JSON state file.",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "source": "browser-extras",
+      "name": "import_storage_state",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "pageIndex": {
+            "description": "0-based tab index (defaults to the active non-devtools tab).",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "filePath": {
+            "type": "string",
+            "description": "Path to the exported JSON state file."
+          }
+        },
+        "required": [
+          "filePath"
+        ]
+      }
+    },
+    {
+      "source": "browser-extras",
+      "name": "mock_network",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "pageIndex": {
+            "description": "0-based tab index (defaults to the active non-devtools tab).",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "block",
+              "mock",
+              "clear"
+            ]
+          },
+          "pattern": {
+            "description": "URL substring or regex pattern to match.",
+            "type": "string"
+          },
+          "isRegex": {
+            "default": false,
+            "type": "boolean"
+          },
+          "status": {
+            "default": 200,
+            "description": "HTTP status for mock responses.",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "contentType": {
+            "default": "application/json",
+            "type": "string"
+          },
+          "body": {
+            "default": "{}",
+            "type": "string"
+          },
+          "headers": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "action"
+        ]
+      }
+    },
+    {
+      "source": "browser-extras",
+      "name": "set_extra_headers",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "pageIndex": {
+            "description": "0-based tab index (defaults to the active non-devtools tab).",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "headers": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Key-value map of HTTP headers."
+          }
+        },
+        "required": [
+          "headers"
+        ]
+      }
+    },
+    {
+      "source": "browser-extras",
+      "name": "list_downloads",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "pageIndex": {
+            "description": "0-based tab index (defaults to the active non-devtools tab).",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "waitForComplete": {
+            "default": false,
+            "type": "boolean"
+          },
+          "timeoutMs": {
+            "default": 15000,
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 9007199254740991
+          }
+        }
+      }
+    },
+    {
+      "source": "browser-extras",
+      "name": "list_frames",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "pageIndex": {
+            "description": "0-based tab index (defaults to the active non-devtools tab).",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      }
+    },
+    {
+      "source": "browser-extras",
+      "name": "select_frame",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "pageIndex": {
+            "description": "0-based tab index (defaults to the active non-devtools tab).",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "frameIndex": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "nameOrUrl": {
+            "description": "Frame name or URL substring, or 'main' to reset.",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "source": "browser-extras",
+      "name": "new_incognito_page",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "URL to open in the isolated incognito context."
+          }
+        },
+        "required": [
+          "url"
+        ]
+      }
+    },
+    {
+      "source": "browser-extras",
+      "name": "browser_shields_check",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "pageIndex": {
+            "description": "0-based tab index (defaults to the active non-devtools tab).",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      }
+    },
+    {
+      "source": "browser-extras",
+      "name": "set_ai_indicator",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "pageIndex": {
+            "description": "0-based tab index (defaults to the active non-devtools tab).",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "visible": {
+            "default": true,
+            "description": "True to show/update the border, false to remove border and cursor.",
+            "type": "boolean"
+          },
+          "status": {
+            "default": "AI Working",
+            "description": "Badge text shown in the top-right corner.",
+            "type": "string"
+          },
+          "color": {
+            "default": "#6366f1",
+            "description": "CSS color for the border and badge.",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "source": "browser-extras",
+      "name": "move_cursor",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "pageIndex": {
+            "description": "0-based tab index (defaults to the active non-devtools tab).",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "x": {
+            "description": "Target X viewport coordinate.",
+            "type": "number"
+          },
+          "y": {
+            "description": "Target Y viewport coordinate.",
+            "type": "number"
+          },
+          "selector": {
+            "description": "Optional CSS selector to move the cursor to.",
+            "type": "string"
+          },
+          "label": {
+            "default": "AI",
+            "description": "Label shown next to the AI cursor.",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "source": "browser-extras",
+      "name": "cursor_click",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "pageIndex": {
+            "description": "0-based tab index (defaults to the active non-devtools tab).",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "x": {
+            "description": "Target X viewport coordinate.",
+            "type": "number"
+          },
+          "y": {
+            "description": "Target Y viewport coordinate.",
+            "type": "number"
+          },
+          "selector": {
+            "description": "Optional CSS selector to click.",
+            "type": "string"
+          },
+          "label": {
+            "default": "AI",
+            "description": "Label shown next to the AI cursor.",
+            "type": "string"
+          },
+          "button": {
+            "default": "left",
+            "type": "string",
+            "enum": [
+              "left",
+              "right",
+              "middle"
+            ]
+          },
+          "clickCount": {
+            "default": 1,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3
+          }
+        }
       }
     }
   ]

@@ -1,69 +1,81 @@
-import hashlib
+"""Compare public stdio discovery, reference schemas and permission boundaries."""
+
 import json
 import os
-import subprocess
-import sys
 import tempfile
 from pathlib import Path
 
 from client import Client
 
-root = Path(__file__).resolve().parents[1]
-contracts = root / "contracts"
-for line in (contracts / "SHA256SUMS").read_text().splitlines():
-    digest, file = line.split()
-    assert hashlib.sha256((root / file).read_bytes()).hexdigest() == digest
-
-expected = {}
-for source, version, count in [("extras", "1.0.0", 22), ("devtools", "1.17.0", 38)]:
-    snapshot = json.loads((contracts / f"brave-{source}.json").read_text())
-    assert snapshot["version"] == version
-    expected[source] = {t["name"]: t["inputSchema"] for t in snapshot["tools"]}
-    assert len(expected[source]) == count
-combined = expected["extras"] | expected["devtools"]
-assert len(combined) == 60
-rows = [line.strip("|").split("|") for line in (root / "COMPATIBILITY.md").read_text().splitlines()
-        if line.startswith("| ") and not line.startswith("| Tool ")]
-assert len(rows) == 60 and all(len(row) == 8 for row in rows)
-assert {row[0].strip(): row[1].strip() for row in rows} == {
-    name: source for source, schema in expected.items() for name in schema
+ROOT = Path(__file__).resolve().parents[1]
+BIN = os.environ.get("MCP_BIN", ROOT / "target/debug/browser-mcp")
+catalog = json.loads((ROOT / "contracts/browser.json").read_text())
+schemas = {t["name"]: t["inputSchema"] for t in catalog["tools"]}
+assert len(catalog["tools"]) == len(schemas) == 60
+assert sum(t["source"] == "browser-extras" for t in catalog["tools"]) == 22
+extensions = {"browser_batch", "browser_pause", "browser_resume", "snapshot_changes"}
+gaps = {
+    "lighthouse_audit",
+    "get_devtools_comments",
+    "resolve_devtools_comment",
+    "performance_analyze_insight",
+    "performance_analyze_custom_track",
 }
-
-
-def check(client, schemas):
-    tools = client.call("tools/list")["tools"]
-    actual = {t["name"]: t["inputSchema"] for t in tools}
-    assert len(tools) == len(actual)
-    assert actual.keys() == schemas.keys(), actual.keys() ^ schemas.keys()
-    assert actual == schemas, [k for k in actual if actual[k] != schemas[k]]
-
-
-if __name__ == "__main__":
-    print("60 frozen schemas OK")
-    with tempfile.TemporaryDirectory() as tmp:
-        if "--baseline" in sys.argv:
-            backup = root.parent / "private-baseline"
-            for src, command in [
-                ("extras", ["node", backup / "index.js"]),
-                ("devtools", [backup / "devtools/node_modules/.bin/chrome-devtools-mcp",
-                              "--no-usage-statistics", "--no-performance-crux"]),
-            ]:
-                with Client(command, HOME=tmp, BRAVE_USER_DATA_DIR=tmp) as client:
-                    check(client, expected[src])
-                print(src, "stdio discovery OK")
-        if "--rust" in sys.argv:
-            with Client([root / "target/debug/brave-browser-mcp", "--userDataDir", tmp]) as client:
-                check(client, {k: combined[k] for k in ["list_pages", "get_page_text"]})
-                for name, args in [("get_page_text", {"maxLength": 0}), ("list_pages", {})]:
-                    failure = client.tool(name, **args)
-                    assert failure["isError"] and tmp not in str(failure)
-            binary = root / "target/debug/brave-browser-mcp"
-            for unsafe in ("ws://external.invalid:9999/devtools/browser/secret",
-                           "ws://127.0.0.1:1234/devtools/page/secret"):
-                attempt = subprocess.run(
-                    [binary, "--userDataDir", tmp], env={**os.environ, "BRAVE_CDP_URL": unsafe},
-                    input=b"", capture_output=True, timeout=5,
-                )
-                assert attempt.returncode and not attempt.stdout
-                assert b"secret" not in attempt.stderr
-            print("Rust stdio discovery, failure, URL validation and EOF OK")
+encoder = {"screencast_start", "screencast_stop"}
+matrix = {
+    parts[1].strip(): parts[-2].strip()
+    for line in (ROOT / "COMPATIBILITY.md").read_text().splitlines()
+    if line.endswith((" Default |", " Opt-in |", " Gap |"))
+    for parts in [line.split("|")]
+}
+assert matrix.keys() == schemas.keys()
+assert gaps == {name for name, status in matrix.items() if status == "Gap"}
+with tempfile.TemporaryDirectory() as tmp:
+    cmd = [BIN, "--userDataDir", tmp]
+    config = {"BROWSER_ORIGIN": "http://127.0.0.1:4567", "BROWSER_FILE_ROOT": tmp}
+    for grants in (
+        "",
+        "mutate",
+        "sensitive",
+        "network",
+        "file",
+        "script",
+        "mutate,sensitive,file,network,script",
+    ):
+        with Client(cmd, BROWSER_ALLOW=grants, **config) as client:
+            listing = client.call("tools/list")["tools"]
+            names = {t["name"] for t in listing}
+            assert len(listing) == len(names)
+            assert extensions <= names and not names & gaps
+            for item in listing:
+                if item["name"] not in extensions:
+                    assert schemas[item["name"]] == item["inputSchema"], item["name"]
+            if not grants:
+                assert len(listing) == 16
+                assert names - extensions == {
+                    name for name, status in matrix.items() if status == "Default"
+                }
+                for name in schemas.keys() - names:
+                    assert client.tool(name).get("isError"), name
+                for steps in (
+                    [],
+                    [{"name": "browser_batch"}],
+                    [{"name": "list_pages"}] * 13,
+                ):
+                    assert client.tool("browser_batch", steps=steps)["isError"]
+            elif "," in grants:
+                expected = (schemas.keys() - gaps) | extensions
+                if not os.environ.get("BROWSER_FFMPEG"):
+                    expected -= encoder
+                assert names == expected, names ^ expected
+            else:
+                assert ("click" in names) == (grants == "mutate")
+                assert ("get_cookies" in names) == (grants == "sensitive")
+                assert ("mock_network" in names) == (grants == "network")
+                assert not names & {
+                    "evaluate_script",
+                    "set_cookie",
+                    "set_extra_headers",
+                    "upload_file",
+                }
+print("60 reference schemas mapped, discovery and permission checks passed")

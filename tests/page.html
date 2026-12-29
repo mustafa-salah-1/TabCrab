@@ -1,6 +1,6 @@
 <!doctype html>
 <meta charset="utf-8">
-<title>Brave fixture</title>
+<title>Browser fixture</title>
 <main>
   <h1>Local fixture</h1>
   <p id="known">Read this page</p>
@@ -9,10 +9,23 @@
   <p hidden>hidden fixture</p>
   <input type="password" value="fixture-password">
   <textarea>fixture-private</textarea>
-  <div id="__brave_ai_border_overlay__">fixture-overlay</div>
+  <div id="__browser_ai_border_overlay__">fixture-overlay</div>
   <p>Authorization: Bearer fixture-token</p>
   <p>Cookie: fixture-cookie</p>
   <p id="unicode">A🚀B</p>
 </main>
 <iframe src="/frame"></iframe>
 <a download href="/download">Save</a>
+<form id="demo" onsubmit="event.preventDefault(); document.querySelector('#result').textContent = this.first.value + '-' + this.last.value + '-' + this.file.files.length">
+  <input name="first" aria-label="First name">
+  <input name="last" aria-label="Last name">
+  <input name="file" aria-label="Attachment" type="file">
+  <button>Submit</button>
+</form>
+<button onclick="document.querySelector('#result').textContent=confirm('Fixture dialog')?'yes':'no'">Dialog</button>
+<button onclick="setTimeout(()=>document.querySelector('#result').textContent='delayed result',200)">Delay</button>
+<div id="result"></div>
+<button onmousedown="window.dragging=true">From</button>
+<button onmouseup="if(window.dragging) document.querySelector('#result').textContent='dropped'">To</button>
+<div style="height:1200px"></div>
+<button id="probe" onclick="fetch('/probe').then(r=>r.text()).then(value=>this.dataset.value=value)">Probe</button>

@@ -1,0 +1,16 @@
+{
+  "redirect": "fixture root",
+  "scope": {
+    "matched": true,
+    "length": 14,
+    "truncated": false
+  },
+  "missing_is_error": true,
+  "frame_count": 3,
+  "download_click_ok": true,
+  "download_events": 1,
+  "file_created": true,
+  "stale_is_error": true,
+  "ping_after_cancel": true,
+  "disconnect_is_error": true
+}

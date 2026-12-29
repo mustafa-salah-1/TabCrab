@@ -11,6 +11,11 @@ class Fixture(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = self.path.split("?")[0]
+        if path == "/cross":
+            self.send_response(302)
+            self.send_header("Location", self.server.other + "/echo")
+            self.end_headers()
+            return
         if path == "/redirect":
             self.send_response(302)
             self.send_header("Location", "/")
@@ -20,15 +25,20 @@ class Fixture(BaseHTTPRequestHandler):
             "/": PAGE,
             "/frame": f'<iframe src="{self.server.other}/inner"></iframe>'.encode(),
             "/inner": b"<p>Nested fixture</p>",
-            "/next": b"<p>Replacement fixture</p>",
+            "/next": b"<title>Next</title><p>Replacement fixture</p>",
             "/download": b"fixture download",
+            "/echo": self.headers.get("X-Fixture", "missing").encode(),
+            "/probe": b"original",
         }
         if path not in pages:
             self.send_error(404)
             return
         self.send_response(200)
+        self.send_header("Access-Control-Allow-Origin", "*")
         if path == "/download":
-            self.send_header("Content-Disposition", 'attachment; filename="fixture.txt"')
+            self.send_header(
+                "Content-Disposition", 'attachment; filename="fixture.txt"'
+            )
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(pages[path])))
         self.end_headers()

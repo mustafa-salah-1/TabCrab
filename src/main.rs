@@ -18,7 +18,14 @@ async fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let Ok(service) = mcp::Server::new(config).serve(stdio()).await else {
+    let access = match policy::Access::load() {
+        Ok(access) => access,
+        Err(message) => {
+            eprintln!("{message}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let Ok(service) = mcp::Server::new(config, access).serve(stdio()).await else {
         eprintln!("MCP initialization failed");
         return ExitCode::FAILURE;
     };

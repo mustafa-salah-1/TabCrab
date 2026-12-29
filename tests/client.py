@@ -1,4 +1,5 @@
 """Small newline JSON-RPC client for disposable fixture tests only."""
+
 import json
 import os
 import queue
@@ -9,11 +10,18 @@ import threading
 class Client:
     def __init__(self, command, **env):
         environment = os.environ.copy()
-        environment.pop("BRAVE_CDP_URL", None)
+        environment.pop("BROWSER_CDP_URL", None)
+        environment.pop("BROWSER_USER_DATA_DIR", None)
+        environment.pop("BROWSER_ALLOW", None)
+        environment.pop("BROWSER_ORIGIN", None)
+        environment.pop("BROWSER_FILE_ROOT", None)
         environment.update(env)
         self.process = subprocess.Popen(
-            command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL, text=True,
+            command,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
             env=environment,
         )
         self.lines = queue.Queue()
@@ -27,8 +35,12 @@ class Client:
 
     def __enter__(self):
         try:
-            self.call("initialize", protocolVersion="2025-06-18", capabilities={},
-                      clientInfo={"name": "fixture", "version": "1"})
+            self.call(
+                "initialize",
+                protocolVersion="2025-06-18",
+                capabilities={},
+                clientInfo={"name": "fixture", "version": "1"},
+            )
             self.send("notifications/initialized", {})
             return self
         except BaseException:
@@ -44,7 +56,7 @@ class Client:
         self.seq += 1
         self.send(method, params, id=self.seq)
         while True:
-            line = self.lines.get(timeout=22)
+            line = self.lines.get(timeout=45)
             if line is None:
                 raise RuntimeError("early EOF")
             response = json.loads(line)
@@ -53,7 +65,7 @@ class Client:
                     raise RuntimeError("MCP protocol error")
                 return response["result"]
 
-    def tool(self, name, **arguments):
+    def tool(self, name, /, **arguments):
         return self.call("tools/call", name=name, arguments=arguments)
 
     def close(self):

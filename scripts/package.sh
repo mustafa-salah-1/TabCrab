@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")/.."
+[[ "$(uname -s)-$(uname -m)" == Linux-x86_64 ]]
+cargo build --release --locked
+version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')
+name="browser-mcp-$version-linux-x86_64"
+dir="artifacts/$name"
+mkdir -p "$dir/skills/browser" "$dir/contracts"
+install -m 755 target/release/browser-mcp "$dir/"
+cp README.md COMPATIBILITY.md LICENSE "$dir/"
+cp contracts/browser.json contracts/SHA256SUMS "$dir/contracts/"
+cp skills/browser/SKILL.md "$dir/skills/browser/"
+python3 scripts/notices.py > "$dir/THIRD_PARTY_NOTICES.txt"
+cd artifacts
+tar -czf "$name.tar.gz" "$name/browser-mcp" "$name/LICENSE" "$name/README.md" "$name/COMPATIBILITY.md" \
+    "$name/skills/browser/SKILL.md" "$name/THIRD_PARTY_NOTICES.txt" "$name/contracts/browser.json" "$name/contracts/SHA256SUMS"
+sha256sum "$name.tar.gz" > "$name.tar.gz.sha256"
+sha256sum -c "$name.tar.gz.sha256"

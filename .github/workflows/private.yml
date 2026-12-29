@@ -1,0 +1,53 @@
+name: Private Linux acceptance
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  check:
+    if: github.event.repository.private
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Rust
+        run: rustup toolchain install stable --profile minimal --component clippy,rustfmt && rustup default stable
+      - name: Test with disposable browser profiles
+        run: |
+          export BROWSER_BIN="$(command -v google-chrome)"
+          test -x "$BROWSER_BIN"
+          if command -v ffmpeg >/dev/null; then export BROWSER_FFMPEG="$(command -v ffmpeg)"; fi
+          scripts/check.sh
+      - name: Verify release packaging
+        run: scripts/package.sh
+      - name: Keep the checked package available to the release job
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-x86_64
+          path: artifacts/browser-mcp-*.tar.gz*
+          retention-days: 3
+          if-no-files-found: error
+  draft:
+    needs: check
+    if: github.event.repository.private && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-x86_64
+      - name: Verify private visibility and create draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          test "$(gh repo view "$GH_REPO" --json visibility --jq .visibility)" = PRIVATE
+          sha256sum -c browser-mcp-*.tar.gz.sha256
+          file=$(echo browser-mcp-*.tar.gz)
+          version=${file#browser-mcp-}
+          version=${version%-linux-x86_64.tar.gz}
+          gh release create "v$version" --target "$GITHUB_SHA" --draft --title "Browser MCP $version" --generate-notes "$file" "$file.sha256"
