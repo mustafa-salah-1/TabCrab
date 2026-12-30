@@ -56,14 +56,15 @@ compatible runtime and dependencies.
 
 ## Demo
 
-Watch TabCrab select a workshop, scroll to the form, fill it in, and verify the
-reservation on a local demo site.
+Watch **AI working now** switch tabs. TabCrab books a workshop in **Tide Club**,
+clears the label, then adds the event to **Weekly planner**. The
+[optional extension](#mark-tabs-as-you-work) shows which tab the agent is using.
 
 <p align="center">
-  <a href="assets/tabcrab-tour.mp4"><img src="assets/tabcrab-demo.gif" width="800" alt="TabCrab’s coral cursor selects a workshop, enters sample details and confirms the booking. A checklist shows each MCP tool as it runs."></a>
+  <a href="assets/tabcrab-tour.mp4"><img src="assets/tabcrab-demo.gif" width="880" alt="The AI working now label appears on Tide Club during booking, then on Weekly planner while TabCrab adds the event. Both tabs stay open."></a>
 </p>
 
-[Watch the full tour (MP4, 1:48)](assets/tabcrab-tour.mp4) · The browser demo
+[Watch the full tour (MP4, 1:52)](assets/tabcrab-tour.mp4) · The browser demo
 is followed by results from all 59 Chromium tools on disposable test pages.
 The run used all optional permissions and FFmpeg. The default setup exposes 16 tools.
 
