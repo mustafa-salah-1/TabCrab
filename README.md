@@ -10,10 +10,10 @@
 </p>
 
 <p align="center">
+  <a href="#benchmarks">Benchmarks</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#platforms">Platforms</a> ·
   <a href="#permissions">Permissions</a> ·
-  <a href="#benchmarks">Benchmarks</a> ·
   <a href="#guide">Guide</a> ·
   <a href="#troubleshooting">Troubleshooting</a>
 </p>
@@ -21,13 +21,37 @@
 TabCrab connects Codex, Claude Code, and other MCP clients to your open browser.
 Read pages, inspect layouts, or grant access to test a form.
 
-```mermaid
-flowchart LR
-    A[Your MCP client] <-->|stdio| B[TabCrab]
-    B <-->|CDP| C[Chrome · Brave · Edge]
-    B <-->|BiDi| D[Firefox · limited]
-    style B fill:#ff8875,color:#231f39,stroke:#372d4a
-```
+## Benchmarks
+
+With one client, TabCrab used **86% less idle memory** and took **37% less time**
+for 80 calls than the original pair of Node.js servers.
+
+![One client. Rust vs Node.js, idle RSS 35.6 vs 255.7 MiB and median time for 80 calls 257.4 vs 406.1 ms.](assets/benchmark.svg)
+
+![Three clients. Rust vs Node.js, idle RSS 107.2 vs 768.1 MiB and median time for 240 calls 272.9 vs 813.0 ms.](assets/three-clients.svg)
+
+[Local Chrome test](benches/README.md) · Linux x86-64 · 60 seconds idle · 30 timed trials · browser memory excluded.
+The servers differ in process count and output format. Python was not benchmarked.
+
+<details>
+<summary>Why Rust? Compare JavaScript, Python, and Rust</summary>
+
+Your MCP client starts one local executable and talks to it over standard input
+and output. Once built, TabCrab runs without a Rust toolchain, Node.js,
+Python, a browser extension, or a separate background service.
+
+| | Rust (TabCrab) | JavaScript (Node.js) | Python |
+| --- | --- | --- | --- |
+| Typical launch | Run the compiled binary | Run a script with Node.js | Run a script with a Python interpreter |
+| Dependencies | Cargo builds them into the executable | A package manager such as npm installs them | A tool such as pip installs them, often in a virtual environment |
+| Editing the server | Compile and restart | Edit and restart | Edit and restart |
+| Type checks | The compiler checks types and ownership before launch | Plain JavaScript checks types at runtime. TypeScript adds static checks | Type hints support optional static checks |
+
+The trade-off is portability. TabCrab needs a build for each target platform.
+JavaScript and Python source can often move between machines that have a
+compatible runtime and dependencies.
+
+</details>
 
 ## Quick start
 
@@ -206,39 +230,9 @@ or times out, the server does not retry that handshake automatically.
 
 </details>
 
-## Benchmarks
-
-With one client, TabCrab used **86% less idle memory** and took **37% less time**
-for 80 calls than the original pair of Node.js servers.
-
-![One client. Rust vs Node.js, idle RSS 35.6 vs 255.7 MiB and median time for 80 calls 257.4 vs 406.1 ms.](assets/benchmark.svg)
-
-![Three clients. Rust vs Node.js, idle RSS 107.2 vs 768.1 MiB and median time for 240 calls 272.9 vs 813.0 ms.](assets/three-clients.svg)
-
-[Local Chrome test](benches/README.md) · Linux x86-64 · 60 seconds idle · 30 timed trials · browser memory excluded.
-The servers differ in process count and output format. Python was not benchmarked.
-
-<details>
-<summary>Why Rust? Compare JavaScript, Python, and Rust</summary>
-
-Your MCP client starts one local executable and talks to it over standard input
-and output. Once built, TabCrab runs without a Rust toolchain, Node.js,
-Python, a browser extension, or a separate background service.
-
-| | Rust (TabCrab) | JavaScript (Node.js) | Python |
-| --- | --- | --- | --- |
-| Typical launch | Run the compiled binary | Run a script with Node.js | Run a script with a Python interpreter |
-| Dependencies | Cargo builds them into the executable | A package manager such as npm installs them | A tool such as pip installs them, often in a virtual environment |
-| Editing the server | Compile and restart | Edit and restart | Edit and restart |
-| Type checks | The compiler checks types and ownership before launch | Plain JavaScript checks types at runtime. TypeScript adds static checks | Type hints support optional static checks |
-
-The trade-off is portability. TabCrab needs a build for each target platform.
-JavaScript and Python source can often move between machines that have a
-compatible runtime and dependencies.
-
-</details>
-
 ## Guide
+
+![The MCP client connects to TabCrab over stdio. TabCrab uses CDP for Chrome, Brave and Edge, and BiDi for limited Firefox support.](assets/architecture.svg)
 
 ### Manual setup
 
