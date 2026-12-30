@@ -18,7 +18,7 @@
   <a href="#troubleshooting">Troubleshooting</a>
 </p>
 
-TabCrab connects Codex, Claude Code, and other MCP clients to your open browser.
+TabCrab connects AI agents to your open browser through the Model Context Protocol (MCP).
 Read pages, inspect layouts, or grant access to test a form.
 
 ## Benchmarks
@@ -55,24 +55,33 @@ compatible runtime and dependencies.
 
 ## Quick start
 
-Use Git, stable Rust with Cargo, Chrome, and the Codex CLI.
-Use the same commands in Bash, Zsh, or PowerShell for steps 1 and 2.
+**Agent compatibility** — Your agent needs to launch a local MCP server over
+`stdio` and call its tools. Agents that accept only a remote server URL cannot
+connect directly. Setup menus and configuration formats vary by agent.
 
-**1. Install TabCrab** from a terminal.
+You’ll need Git, stable Rust with Cargo, and Chrome.
+
+**1. Install TabCrab** in Bash, Zsh, or PowerShell.
 
 ```sh
-git clone https://github.com/mustafa-salah-1/browser-mcp-rust.git
-cd browser-mcp-rust
+git clone https://github.com/mustafa-salah-1/TabCrab.git
+cd TabCrab
 cargo install --path . --locked
+echo "$HOME/.local/share/browser-mcp/profile"
 ```
 
-**2. Register it once** with Codex. Make sure Cargo’s bin directory is on your PATH.
+**2. Add a local server** in your agent’s MCP settings. Copy the path printed
+by the last command. If you already have a `browser` entry, edit it.
 
-```sh
-codex mcp add browser -- browser-mcp --userDataDir "$HOME/.local/share/browser-mcp/profile"
-```
+| Setting | Value |
+| --- | --- |
+| Name | `browser` |
+| Transport | `stdio` |
+| Command | `browser-mcp` |
+| First argument | `--userDataDir` |
+| Second argument | The full profile path you copied |
 
-Already have a `browser` entry or use a JSON client? See [manual setup](#manual-setup).
+For file-based settings, see the [JSON and TOML examples](#manual-setup).
 
 ## Platforms
 
@@ -102,7 +111,7 @@ google-chrome --user-data-dir="$HOME/.local/share/browser-mcp/profile" --remote-
 
 If Chrome is installed elsewhere, change only the executable path.
 
-**4. Verify the connection** on any platform. Run `codex` in a new terminal and send this prompt.
+**4. Verify the connection** on any platform. Restart your agent, open a new chat, and ask it to check the page.
 
 > Use the browser tools to find example.com in my tabs. What’s the page title?
 
@@ -124,7 +133,8 @@ changes, and managing the connection. To let your assistant click or type,
 grant `mutate` for a single test site. The example below assumes your app is
 running at `http://127.0.0.1:8080`.
 
-**Codex** — add this section in `~/.codex/config.toml` below the server configuration.
+Set these environment variables on the `browser` server. For agents using
+`mcp_servers` in TOML, add this section.
 
 ```toml
 [mcp_servers.browser.env]
@@ -132,7 +142,7 @@ BROWSER_ALLOW = "mutate"
 BROWSER_ORIGIN = "http://127.0.0.1:8080"
 ```
 
-**JSON clients** — add the following `env` property alongside `command` and `args`.
+For agents using JSON, add `env` alongside `command` and `args`.
 
 ```json
 {
@@ -236,14 +246,14 @@ or times out, the server does not retry that handshake automatically.
 
 ### Manual setup
 
-Replace `/path/to/profile` with the absolute folder from step 3.
+Replace `/path/to/profile` with the full path printed in step 1.
 Use forward slashes in Windows paths, for example `C:/Users/Sam/.local/share/browser-mcp/profile`.
 If the client cannot find `browser-mcp`, use the full executable path.
 
 <details>
-<summary>Codex TOML or JSON configuration</summary>
+<summary>TOML and JSON configuration examples</summary>
 
-**Codex** — add this section to `~/.codex/config.toml`.
+For TOML configurations that use `mcp_servers`, add this section.
 
 ```toml
 [mcp_servers.browser]
@@ -251,8 +261,7 @@ command = "browser-mcp"
 args = ["--userDataDir", "/path/to/profile"]
 ```
 
-**Clients using JSON** — merge the `browser` entry into your existing
-`mcpServers` object.
+For JSON configurations that use `mcpServers`, merge the `browser` entry into the existing object.
 
 ```json
 {
@@ -385,7 +394,8 @@ For rollback, stop the MCP client, run
 `mv "$HOME/.local/bin/browser-mcp.previous" "$HOME/.local/bin/browser-mcp"`
 and restart the client. Keep the bundled third-party notices with the executable.
 
-Continue with step 2 in [Quick start](#quick-start).
+Print your profile path with `echo "$HOME/.local/share/browser-mcp/profile"`,
+then continue with step 2 in [Quick start](#quick-start).
 
 </details>
 
@@ -407,8 +417,8 @@ PREVIOUS_BIN=/absolute/path/to/earlier/browser-mcp python3 tests/package.py
 ```
 
 The clean package test uses a locally available `registry.fedoraproject.org/fedora-minimal:45`
-image. The client checks use installed Codex and Claude Code executables with
-temporary configuration directories. See the [agent skill](skills/browser/SKILL.md)
+image. The [client checks](tests/clients.py) use temporary configuration
+directories and skip agents whose command-line tools are missing. See the [agent skill](skills/browser/SKILL.md)
 and [measurement notes](benches/README.md). The test suite targets Linux x86-64.
 Other platforms and client products still need independent verification.
 
