@@ -11,6 +11,7 @@
 
 <p align="center">
   <a href="#benchmarks">Benchmarks</a> ·
+  <a href="#demo">Demo</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#platforms">Platforms</a> ·
   <a href="#permissions">Permissions</a> ·
@@ -52,6 +53,19 @@ JavaScript and Python source can often move between machines that have a
 compatible runtime and dependencies.
 
 </details>
+
+## Demo
+
+Watch TabCrab select a workshop, scroll to the form, fill it in, and verify the
+reservation on a local demo site.
+
+<p align="center">
+  <a href="assets/tabcrab-tour.mp4"><img src="assets/tabcrab-demo.gif" width="800" alt="TabCrab’s coral cursor selects a workshop, enters sample details and confirms the booking. A checklist shows each MCP tool as it runs."></a>
+</p>
+
+[Watch the full tour (MP4, 1:48)](assets/tabcrab-tour.mp4) · The browser demo
+is followed by results from all 59 Chromium tools on disposable test pages.
+The run used all optional permissions and FFmpeg. The default setup exposes 16 tools.
 
 ## Quick start
 
