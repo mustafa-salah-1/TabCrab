@@ -27,33 +27,33 @@ function cursor({x, y, from, duration = 0, label = "AI", click, hide}, expected)
     };
     const marker = layer(root, "transform-origin:0 0;will-change:transform");
     const ring = layer(marker, "left:-16px;top:-16px;width:28px;height:28px;border-radius:50%;" +
-      "border:2px solid #8054ff;box-shadow:0 0 0 1px white;opacity:0");
+      "border:2px solid #f96f61;box-shadow:0 0 0 1px white;opacity:0");
     const arrow = document.createElement("canvas");
     const scale = Math.min(3, Math.max(1, devicePixelRatio));
     arrow.width = arrow.height = Math.round(42 * scale);
     arrow.style.cssText = "position:absolute;left:-6px;top:-6px;width:42px;height:42px;" +
-      "pointer-events:none;filter:drop-shadow(0 2px 3px #19094a59)";
+      "pointer-events:none;filter:drop-shadow(0 2px 3px #261e3759)";
     const ctx = arrow.getContext("2d");
     ctx.scale(scale, scale);
     const gradient = ctx.createLinearGradient(6, 6, 29, 34);
-    gradient.addColorStop(0, "#ac79ff");
-    gradient.addColorStop(0.6, "#7340f8");
-    gradient.addColorStop(1, "#4333cf");
+    gradient.addColorStop(0, "#ffad87");
+    gradient.addColorStop(0.6, "#f96f61");
+    gradient.addColorStop(1, "#db413a");
     const path = new Path2D("M6 6 Q5 4 8 5 L33 16 Q36 18 33 19 L22 22 L18 33 Q17 36 15 33 Z");
     ctx.fillStyle = gradient;
-    ctx.strokeStyle = "white";
+    ctx.strokeStyle = "#261e37";
     ctx.lineWidth = 2.3;
     ctx.lineJoin = "round";
     ctx.fill(path);
     ctx.stroke(path);
     marker.append(arrow);
     const badge = layer(marker, "display:flex;align-items:center;gap:4px;white-space:nowrap;" +
-      "background:linear-gradient(120deg,#743cf1,#4730c8);color:white;border:1.5px solid white;" +
+      "background:linear-gradient(120deg,#ff9a7c,#f96f61);color:#261e37;border:1.5px solid #261e37;" +
       "font:700 12px/18px system-ui,sans-serif;letter-spacing:.3px;border-radius:12px;" +
-      "padding:1px 8px;box-shadow:0 2px 6px #25115b45");
+      "padding:1px 8px;box-shadow:0 2px 6px #261e3745");
     const star = document.createElement("span");
     star.textContent = "✦";
-    star.style.color = "#efe5ff";
+    star.style.color = "#261e37";
     const text = document.createTextNode("");
     badge.append(star, text);
     document.documentElement.append(host);

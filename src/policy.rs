@@ -99,7 +99,7 @@ impl Access {
             access.grants.insert("encoder".into());
         }
         access.tab_markers =
-            access.has("mutate") && env::var("BROWSER_TAB_MARKERS").as_deref() == Ok("1");
+            access.has("mutate") && env::var("BROWSER_TAB_MARKERS").as_deref() != Ok("0");
         Ok(access)
     }
 

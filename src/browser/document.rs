@@ -23,6 +23,7 @@ struct Tree {
 pub struct Frame {
     pub id: String,
     pub loader_id: String,
+    pub parent_id: Option<String>,
     pub url: String,
     #[serde(default)]
     name: String,

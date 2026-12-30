@@ -1,11 +1,12 @@
 // Called in an isolated realm. Only the server supplies pointer and verify.
-async function motion({args: a, pointer, verify}, expected) {
+async function motion({args: a, pointer, verify, byUid}, expected) {
   const check = () => {
     if (location.href.split("#")[0] !== expected.split("#")[0]) throw Error();
   };
   check();
-  const element = a.selector ? document.querySelector(a.selector) : document.scrollingElement;
-  if (!element || (pointer && window !== window.top)) throw Error();
+  const targeted = byUid || a.selector;
+  const element = byUid ? this : a.selector ? document.querySelector(a.selector) : document.scrollingElement;
+  if (!element?.isConnected || (pointer && window !== window.top)) throw Error();
   const animate = () => !document.hidden && !matchMedia("(prefers-reduced-motion: reduce)").matches;
   // A tab can become hidden between frames. Never leave the call waiting on a paused RAF.
   const frame = () => new Promise(resolve => {
@@ -13,7 +14,7 @@ async function motion({args: a, pointer, verify}, expected) {
     const timer = setTimeout(() => { cancelAnimationFrame(id); resolve(); }, 120);
   });
 
-  if (a.selector && !(a.direction && a.scrollContainer)) {
+  if (targeted && !(a.direction && a.scrollContainer)) {
     const rect = element.getBoundingClientRect();
     const cx = rect.x + rect.width / 2, cy = rect.y + rect.height / 2;
     if (!verify && (!pointer || !element.contains(document.elementFromPoint(cx, cy)))) {
@@ -65,7 +66,7 @@ async function motion({args: a, pointer, verify}, expected) {
 
   if (!pointer) return {x: element.scrollLeft, y: element.scrollTop, windowX: scrollX, windowY: scrollY};
   let {x, y} = a;
-  if (a.selector) {
+  if (targeted) {
     const box = element.getBoundingClientRect();
     x = box.x + box.width / 2;
     y = box.y + box.height / 2;
@@ -73,7 +74,7 @@ async function motion({args: a, pointer, verify}, expected) {
   if (!Number.isFinite(x) || !Number.isFinite(y)) throw Error();
   x = Math.floor(x); y = Math.floor(y);
   const hit = document.elementFromPoint(x, y);
-  if (!hit || (a.selector && !element.contains(hit)) ||
+  if (!hit || (targeted && !element.contains(hit)) ||
       hit.closest('iframe,input[type=password],input[type=file]')) throw Error();
   return {x, y, smooth: animate(), width: innerWidth, height: innerHeight};
 }

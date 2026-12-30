@@ -8,7 +8,7 @@
     "48": "icons/48.png",
     "128": "icons/128.png"
   },
-  "description": "Show a purple AI working now group beside each tab marked by TabCrab.",
+  "description": "Show a red AI working now group beside each tab marked by TabCrab.",
   "permissions": ["tabGroups", "storage", "alarms"],
   "background": { "service_worker": "background.js" },
   "content_scripts": [{

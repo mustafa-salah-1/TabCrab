@@ -19,8 +19,11 @@ with tempfile.TemporaryDirectory() as tmp, browser(Path(tmp), site):
             time.sleep(.1)
         assert not read.tool("get_page_text").get("isError")
         assert read.tool("list_pages")["structuredContent"]["pages"][0]["title"] == "Browser fixture"
-    with Client(command, BROWSER_ALLOW="mutate", BROWSER_ORIGIN=site,
-                BROWSER_TAB_MARKERS="1") as c:
+    with Client(command, BROWSER_ALLOW="mutate,sensitive", BROWSER_ORIGIN=site,
+                BROWSER_TAB_MARKERS="0") as disabled:
+        first = disabled.tool("list_pages")["structuredContent"]["pages"][0]["id"]
+        clean = disabled.tool("take_screenshot", pageId=first)["content"][0]["data"]
+    with Client(command, BROWSER_ALLOW="mutate,sensitive", BROWSER_ORIGIN=site) as c:
         def tool(name, **args):
             r = c.tool(name, **args)
             assert not r.get("isError"), (name, r)
@@ -39,6 +42,8 @@ with tempfile.TemporaryDirectory() as tmp, browser(Path(tmp), site):
         expect(site + "/", "Browser fixture")
         page = titles()[site + "/"]["id"]
         tool("get_page_text")
+        marked = c.tool("take_screenshot", pageId=page)["content"][0]["data"]
+        assert marked != clean, "Expected the default tab marker"
         expect(site + "/", "Browser fixture")
         assert "AI working now" not in str(tool("take_snapshot", pageId=page))
         tool("new_page", url=site + "/motion", background=True)

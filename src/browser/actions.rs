@@ -136,7 +136,7 @@ impl Connection {
                 Some(id),
                 "Runtime.callFunctionOn",
                 json!({"objectId":object,"functionDeclaration":code,
-            "arguments":[{"value":arg},{"value":frame.url}],"returnByValue":true}),
+            "arguments":[{"value":arg},{"value":frame.url}],"awaitPromise":true,"returnByValue":true}),
             )
             .await;
         self.send(
@@ -388,7 +388,7 @@ impl Connection {
                 let visual = matches!(
                     call.name,
                     "set_ai_indicator" | "move_cursor" | "cursor_click"
-                );
+                ) || (!drag && frame.parent_id.is_none() && self.access.tab_markers);
                 let point = if visual {
                     self.visual(id, frame, call).await?
                 } else {
@@ -446,6 +446,23 @@ impl Connection {
         Ok(json!({"ok":true,"dialog":self.events.lock().unwrap().sessions[id].dialog}))
     }
 
+    async fn pointer_target(
+        &self,
+        id: &str,
+        frame: &Frame,
+        a: &Value,
+        verify: bool,
+    ) -> Result<Value> {
+        let mut options = json!({"args":a,"pointer":true,"verify":verify});
+        if let Some(uid) = a.get("uid") {
+            // Resolve the same snapshot node again after motion, without synthesizing a selector.
+            options["byUid"] = json!(true);
+            self.element(id, frame, uid, MOTION, &options).await
+        } else {
+            self.invoke(id, frame, MOTION, options).await
+        }
+    }
+
     async fn visual(&self, id: &str, frame: &Frame, call: &Call<'_>) -> Result<(f64, f64)> {
         let a = &call.args;
         if call.name == "set_ai_indicator" {
@@ -453,9 +470,7 @@ impl Connection {
                 .await?;
             return Ok((0., 0.));
         }
-        let target = self
-            .invoke(id, frame, MOTION, json!({"args":a,"pointer":true}))
-            .await?;
+        let target = self.pointer_target(id, frame, a, false).await?;
         let end = (
             target["x"].as_f64().ok_or(STALE)?,
             target["y"].as_f64().ok_or(STALE)?,
@@ -499,15 +514,8 @@ impl Connection {
                 break;
             }
         }
-        if call.name == "cursor_click" {
-            let check = self
-                .invoke(
-                    id,
-                    frame,
-                    MOTION,
-                    json!({"args":a,"pointer":true,"verify":true}),
-                )
-                .await?;
+        if matches!(call.name, "cursor_click" | "click") {
+            let check = self.pointer_target(id, frame, a, true).await?;
             if check["x"] != target["x"] || check["y"] != target["y"] {
                 return Err(STALE);
             }
@@ -526,7 +534,7 @@ impl Connection {
 pub(super) fn indicator_args(a: &Value) -> Result<Value> {
     let color = a["color"]
         .as_str()
-        .unwrap_or("#7340ed")
+        .unwrap_or("#f96f61")
         .trim_start_matches('#');
     if color.len() != 6 || !color.bytes().all(|b| b.is_ascii_hexdigit()) {
         return Err("Expected hex color");

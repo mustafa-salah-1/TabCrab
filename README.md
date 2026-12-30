@@ -337,17 +337,19 @@ the final position. Use `move_cursor` to hover or `cursor_click` to move and
 click in one call. If the target moves before the click, inspect the page again.
 Hidden pages and users who prefer reduced motion get immediate movement.
 
-The violet AI pointer moves only on `move_cursor` and `cursor_click`. Your mouse
-remains independent. A ripple marks each click. The overlay ignores clicks,
+On Chromium, ordinary `hover` and `click` actions on the main page also
+scroll targets into view and move the coral pointer automatically.
+Your mouse remains independent. A ripple marks each visible click. The overlay ignores clicks,
 stays out of page text, and disappears after six idle seconds. Use
 `set_ai_indicator` with `visible: false` to hide the pointer and tab marker.
 
 ### Mark tabs as you work
 
-Set `BROWSER_TAB_MARKERS = "1"` in the server environment alongside the
-`mutate` grant. Each page you work on gets a temporary violet border and
+With `mutate` enabled, each page you work on gets a temporary coral border and
 an **AI working now** badge. This includes reads inside the granted origin.
 Listing tabs leaves them unchanged. Website titles stay intact.
+Set `BROWSER_TAB_MARKERS=0` to disable automatic badges and pointer movement
+for ordinary clicks and hovers. Explicit cursor tools still work.
 
 **Optional native tab labels for Brave, Chrome and Edge**
 
@@ -356,7 +358,7 @@ Listing tabs leaves them unchanged. Website titles stay intact.
 3. Enable **Developer mode**, click **Load unpacked**, and select the folder
    containing `manifest.json`. Refresh any tabs that were already open.
 
-The extension uses a purple, single-tab group named **AI working now** beside
+The extension uses a red, single-tab group named **AI working now** beside
 each marked tab. Pinned tabs and existing groups keep their current layout.
 The extension watches for a marker on HTTP(S) pages and sends a boolean to
 its local worker. A website can imitate this visual cue. It never grants access.

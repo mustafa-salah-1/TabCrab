@@ -1,6 +1,6 @@
 // Group only the sender tab. A page marker is a visual hint, never an access grant.
 const title = "AI working now";
-const color = "purple";
+const color = "red";
 const key = id => "marker:" + id;
 const store = chrome.storage.session;
 const pending = new Map();

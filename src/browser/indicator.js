@@ -24,7 +24,7 @@ function indicator({visible = true, color, status}, expected) {
     badge.style.cssText = "position:absolute;top:0;right:6%;padding:3px 12px 5px;" +
       "border-radius:0 0 12px 12px;pointer-events:none;color:white;" +
       "font:700 12px/16px system-ui,sans-serif;letter-spacing:.2px;white-space:nowrap;" +
-      "box-shadow:0 3px 8px #25115b30";
+      "box-shadow:0 3px 8px #261e3730";
     badge.textContent = "✦  AI working now";
     root.append(outline, badge);
     document.documentElement.append(host);
@@ -40,7 +40,10 @@ function indicator({visible = true, color, status}, expected) {
   clearTimeout(state.timer);
   state.timer = setTimeout(() => state.remove(), 60000);
   if (!state.outline.style.color || color) {
-    state.outline.style.color = state.badge.style.backgroundColor = color || "#7340ed";
+    const accent = color || "#f96f61";
+    state.outline.style.color = state.badge.style.backgroundColor = accent;
+    const [r, g, b] = accent.slice(1).match(/../g).map(hex => parseInt(hex, 16));
+    state.badge.style.color = 299*r + 587*g + 114*b >= 145000 ? "#261e37" : "white";
   }
   if (status) state.badge.textContent = "✦  " + Array.from(status).slice(0, 32).join("");
   state.host.setAttribute("data-browser-mcp-indicator", String(Date.now()));

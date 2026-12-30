@@ -41,7 +41,7 @@ test("each marker gets one group and removal is local", async () => {
   await Promise.all([mark(1, true), mark(1, true), mark(2, true)]);
   assert.equal(groups.size, 2);
   assert.equal(groups.get(tabs[0].groupId).title, "AI working now");
-  assert.equal(groups.get(tabs[0].groupId).color, "purple");
+  assert.equal(groups.get(tabs[0].groupId).color, "red");
   await mark(1, false);
   assert.equal(tabs[0].groupId, -1);
   assert.notEqual(tabs[1].groupId, -1);
