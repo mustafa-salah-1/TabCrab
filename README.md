@@ -1,4 +1,4 @@
-<h1 align="center">Browser MCP</h1>
+<h1 align="center"><img src="assets/tabcrab.png" width="220" alt="TabCrab"></h1>
 
 <p align="center"><em>You open the tab. Your assistant takes it from there.</em></p>
 
@@ -16,7 +16,7 @@
   <a href="GUIDE.md#troubleshooting">Troubleshooting</a>
 </p>
 
-Browser MCP lets Codex, Claude Code, and other MCP clients read open tabs,
+TabCrab is a browser MCP server that lets Codex, Claude Code, and other MCP clients read open tabs,
 inspect layouts, and test forms with your permission.
 
 **Why Rust?** One executable per client. No Node.js, Python, or Rust installation
@@ -74,7 +74,7 @@ Keep this window open. Repeat this step whenever you reopen Chrome.
 
 Open a new terminal, run `codex`, and ask the following.
 
-> Use Browser MCP to find example.com in my open tabs. What’s the page title?
+> Use the browser MCP tools to find example.com in my open tabs. What’s the page title?
 
 Approve the connection if prompted. You should see **Example Domain**.
 

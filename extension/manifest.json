@@ -1,8 +1,14 @@
 {
   "manifest_version": 3,
-  "name": "Browser MCP • Tab labels",
+  "name": "TabCrab • Tab labels",
   "version": "0.1.0",
-  "description": "Show a purple AI working now group beside each tab marked by Browser MCP.",
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "description": "Show a purple AI working now group beside each tab marked by TabCrab.",
   "permissions": ["tabGroups", "storage", "alarms"],
   "background": { "service_worker": "background.js" },
   "content_scripts": [{

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 246" width="880" height="246" role="img" aria-labelledby="title desc">
-  <title id="title">Browser MCP server measurements for one client</title>
+  <title id="title">TabCrab server measurements for one client</title>
   <desc id="desc">Rust used 35.6 MiB of idle RSS versus 255.7 for two Node.js servers. Median time for 80 calls was 257.4 ms versus 406.1 ms.</desc>
   <rect width="880" height="246" rx="16" fill="#131c29"/>
   <path d="M0 48V16Q0 0 16 0H864Q880 0 880 16V48Z" fill="#223044"/>
@@ -8,7 +8,7 @@
   <circle cx="66" cy="24" r="6" fill="#65ddbd"/>
   <path d="M440 76V218" stroke="#37455a"/>
   <g font-family="DejaVu Sans, sans-serif" font-size="16" fill="#dae5f3">
-    <text x="100" y="30">Browser MCP   /   Linux · Chrome · 1 client</text>
+    <text x="100" y="30">TabCrab   /   Linux · Chrome · 1 client</text>
     <g fill="#fff" font-size="21" font-weight="bold">
       <text x="30" y="96">Idle memory (RSS)</text>
       <text x="470" y="96">80 calls (median)</text>

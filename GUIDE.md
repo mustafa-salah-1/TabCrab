@@ -1,4 +1,4 @@
-# Browser MCP guide
+# TabCrab guide
 
 [Quick start](README.md#quick-start) · [Permissions](#permissions) · [Tool guide](#tool-guide) · [Troubleshooting](#troubleshooting) · [Archive install](#install-from-an-archive) · [Why Rust?](#why-rust)
 
@@ -39,7 +39,7 @@ args = ["--userDataDir", "/home/you/.local/share/browser-mcp/profile"]
 ## Choosing a browser
 
 To reuse a running browser, omit `--userDataDir` and set `args = []`. With no
-profile or endpoint configured, Browser MCP checks reachable debugging profiles
+profile or endpoint configured, TabCrab checks reachable debugging profiles
 in this order and keeps the selected profile for the server session.
 
 **Chrome → Brave → Edge → Firefox → Chromium → Vivaldi**
@@ -163,7 +163,7 @@ or times out, the server does not retry that handshake automatically.
 
 ## Tool guide
 
-On Chromium-based browsers, Browser MCP implements 55 of the 60 tools in the [reference catalog](contracts/browser.json)
+On Chromium-based browsers, TabCrab implements 55 of the 60 tools in the [reference catalog](contracts/browser.json)
 and adds `browser_batch`, `snapshot_changes`, `browser_pause`, and `browser_resume`.
 The [compatibility matrix](COMPATIBILITY.md) lists the grants each tool needs
 and the five remaining gaps in Lighthouse, DevTools comments, and trace analysis.
@@ -284,17 +284,17 @@ Continue with [step 2](README.md#2-connect-codex).
 ## Why Rust?
 
 Your MCP client starts one local executable and talks to it over standard input
-and output. Once built, Browser MCP runs without a Rust toolchain, Node.js,
+and output. Once built, TabCrab runs without a Rust toolchain, Node.js,
 Python, a browser extension, or a separate background service.
 
-| | Rust (Browser MCP) | JavaScript (Node.js) | Python |
+| | Rust (TabCrab) | JavaScript (Node.js) | Python |
 | --- | --- | --- | --- |
 | Typical launch | Run the compiled binary | Run a script with Node.js | Run a script with a Python interpreter |
 | Dependencies | Cargo builds them into the executable | A package manager such as npm installs them | A tool such as pip installs them, often in a virtual environment |
 | Editing the server | Compile and restart | Edit and restart | Edit and restart |
 | Type checks | The compiler checks types and ownership before launch | Plain JavaScript checks types at runtime. TypeScript adds static checks | Type hints support optional static checks |
 
-The trade-off is portability. Browser MCP needs a build for each target platform.
+The trade-off is portability. TabCrab needs a build for each target platform.
 JavaScript and Python source can often move between machines that have a
 compatible runtime and dependencies.
 
