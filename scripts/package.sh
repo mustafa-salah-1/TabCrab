@@ -7,15 +7,18 @@ cargo build --release --locked
 version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')
 name="browser-mcp-$version-linux-x86_64"
 dir="artifacts/$name"
-mkdir -p "$dir/skills/browser" "$dir/contracts" "$dir/extension"
+mkdir -p "$dir/skills/browser" "$dir/contracts" "$dir/extension" "$dir/assets" "$dir/benches"
 cp extension/{manifest.json,background.js,marker.js} "$dir/extension/"
 install -m 755 target/release/browser-mcp "$dir/"
-cp README.md COMPATIBILITY.md LICENSE "$dir/"
+cp assets/benchmark.svg "$dir/assets/"
+cp benches/README.md "$dir/benches/"
+cp README.md GUIDE.md COMPATIBILITY.md LICENSE "$dir/"
 cp contracts/browser.json contracts/SHA256SUMS "$dir/contracts/"
 cp skills/browser/SKILL.md "$dir/skills/browser/"
 python3 scripts/notices.py > "$dir/THIRD_PARTY_NOTICES.txt"
 cd artifacts
 tar -czf "$name.tar.gz" "$name/extension/manifest.json" "$name/extension/background.js" "$name/extension/marker.js" \
+    "$name/GUIDE.md" "$name/assets/benchmark.svg" "$name/benches/README.md" \
     "$name/browser-mcp" "$name/LICENSE" "$name/README.md" "$name/COMPATIBILITY.md" \
     "$name/skills/browser/SKILL.md" "$name/THIRD_PARTY_NOTICES.txt" "$name/contracts/browser.json" "$name/contracts/SHA256SUMS"
 sha256sum "$name.tar.gz" > "$name.tar.gz.sha256"
