@@ -8,7 +8,7 @@
   <circle cx="66" cy="24" r="6" fill="#65ddbd"/>
   <path d="M440 76V218" stroke="#37455a"/>
   <g font-family="DejaVu Sans, sans-serif" font-size="16" fill="#dae5f3">
-    <text x="100" y="30">TabCrab   /   Linux · Chrome · 1 client</text>
+    <text x="100" y="30">TabCrab   /   Chrome · 1 client</text>
     <g fill="#fff" font-size="21" font-weight="bold">
       <text x="30" y="96">Idle memory (RSS)</text>
       <text x="470" y="96">80 calls (median)</text>

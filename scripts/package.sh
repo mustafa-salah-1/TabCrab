@@ -11,16 +11,16 @@ mkdir -p "$dir/skills/browser" "$dir/contracts" "$dir/extension/icons" "$dir/ass
 cp extension/{manifest.json,background.js,marker.js} "$dir/extension/"
 cp extension/icons/{16,32,48,128}.png "$dir/extension/icons/"
 install -m 755 target/release/browser-mcp "$dir/"
-cp assets/benchmark.svg assets/tabcrab.png "$dir/assets/"
+cp assets/benchmark.svg assets/three-clients.svg assets/tabcrab.png "$dir/assets/"
 cp benches/README.md "$dir/benches/"
-cp README.md GUIDE.md COMPATIBILITY.md LICENSE "$dir/"
+cp README.md COMPATIBILITY.md LICENSE "$dir/"
 cp contracts/browser.json contracts/SHA256SUMS "$dir/contracts/"
 cp skills/browser/SKILL.md "$dir/skills/browser/"
 python3 scripts/notices.py > "$dir/THIRD_PARTY_NOTICES.txt"
 cd artifacts
 tar -czf "$name.tar.gz" "$name/extension/manifest.json" "$name/extension/background.js" "$name/extension/marker.js" \
     "$name/assets/tabcrab.png" "$name/extension/icons/"{16,32,48,128}.png \
-    "$name/GUIDE.md" "$name/assets/benchmark.svg" "$name/benches/README.md" \
+    "$name/assets/three-clients.svg" "$name/assets/benchmark.svg" "$name/benches/README.md" \
     "$name/browser-mcp" "$name/LICENSE" "$name/README.md" "$name/COMPATIBILITY.md" \
     "$name/skills/browser/SKILL.md" "$name/THIRD_PARTY_NOTICES.txt" "$name/contracts/browser.json" "$name/contracts/SHA256SUMS"
 sha256sum "$name.tar.gz" > "$name.tar.gz.sha256"
