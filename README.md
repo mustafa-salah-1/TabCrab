@@ -1,12 +1,35 @@
-# Browser MCP
+<h1 align="center">Browser MCP</h1>
 
-**Let your AI assistant read and interact with the browser you already have open.**
+<p align="center"><em>You open the tab. Your assistant takes it from there.</em></p>
 
-Browser MCP is a small Rust server for the Model Context Protocol (MCP). It connects
-tools like Codex and Claude Code to Chrome, Brave, Edge, or Firefox (limited support). Open a page
-yourself, then ask your assistant to summarize it, inspect a layout, or test a form.
+<p align="center">
+  <img src="https://img.shields.io/badge/server-Rust-cc5427?style=flat-square" alt="Rust server">
+  <img src="https://img.shields.io/badge/MCP-stdio-223044?style=flat-square" alt="MCP over stdio">
+  <a href="COMPATIBILITY.md"><img src="https://img.shields.io/badge/browser-CDP%20%2B%20BiDi-223044?style=flat-square" alt="CDP and WebDriver BiDi"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-ISC-223044?style=flat-square" alt="ISC license"></a>
+</p>
 
-[Quick start](#quick-start) · [Permissions](#permissions) · [Tool guide](#tool-guide) · [Troubleshooting](#troubleshooting) · [Compatibility](COMPATIBILITY.md)
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#why-rust">Why Rust?</a> ·
+  <a href="#permissions">Permissions</a> ·
+  <a href="#tool-guide">Tool guide</a> ·
+  <a href="#troubleshooting">Troubleshooting</a> ·
+  <a href="COMPATIBILITY.md">Compatibility</a>
+</p>
+
+Browser MCP connects Codex, Claude Code, and other Model Context Protocol (MCP)
+clients to a browser you already have open with debugging enabled. It supports
+Chrome, Brave, Edge, and other Chromium browsers through CDP. Firefox has
+[limited support](COMPATIBILITY.md#firefox) through WebDriver BiDi.
+
+<p align="center">
+  <a href="benches/README.md"><img src="assets/benchmark.svg" width="880" alt="One Rust server vs two Node.js servers for one client. Idle RSS was 35.6 vs 255.7 MiB. Median time for 80 calls was 257.4 vs 406.1 ms."></a>
+  <br>
+  <strong>86% less idle memory · 37% less time for 80 calls</strong><br>
+  <sub>One Rust server compared with the original two Node.js servers on a local test page.
+  <a href="benches/README.md">See the measurements</a></sub>
+</p>
 
 | Try asking your assistant | Access needed |
 | --- | --- |
@@ -14,11 +37,6 @@ yourself, then ask your assistant to summarize it, inspect a layout, or test a f
 | “Find the Submit button and tell me its computed font size and color.” | Default |
 | “Fill in the test form, submit it, and wait for the confirmation.” | `mutate` |
 | “Take a screenshot of the dashboard.” | `sensitive` |
-
-Your MCP client starts one executable and talks to it over standard input and
-output. The server connects to the browser on the same machine using CDP for Chromium-based
-browsers or WebDriver BiDi for Firefox. Once built, it runs without Node.js, Rust, a browser
-extension, or a background service.
 
 > [!IMPORTANT]
 > **Use a dedicated browser profile.** Even with default permissions, your
@@ -90,6 +108,35 @@ Restart your MCP client, then ask it to use the browser tools.
 Expect the title **Example Domain** and a short explanation that the domain is
 for documentation examples. Approve the browser connection if prompted.
 This uses `list_pages` and `get_page_text` and needs no extra permissions.
+
+## Why Rust?
+
+Your MCP client starts one local executable and talks to it over standard input
+and output. Once built, Browser MCP runs without a Rust toolchain, Node.js,
+Python, a browser extension, or a separate background service.
+
+| | Rust (Browser MCP) | JavaScript (Node.js) | Python |
+| --- | --- | --- | --- |
+| Typical launch | Run the compiled binary | Run a script with Node.js | Run a script with a Python interpreter |
+| Dependencies | Cargo builds them into the executable | A package manager such as npm installs them | A tool such as pip installs them, often in a virtual environment |
+| Editing the server | Compile and restart | Edit and restart | Edit and restart |
+| Type checks | The compiler checks types and ownership before launch | Plain JavaScript checks types at runtime. TypeScript adds static checks | Type hints support optional static checks |
+
+The trade-off is portability. Browser MCP needs a build for each target platform.
+JavaScript and Python source can often move between machines that have a
+compatible runtime and dependencies.
+
+### What we measured
+
+With one client, both implementations completed all 30 timed trials. Each trial
+repeated four calls 20 times to list tabs, read two parts of a page, and check
+the error for a missing selector. The chart uses the median trial time and
+average server memory over 60 idle seconds. It excludes browser memory.
+
+The Node.js setup ran two servers and returned differently formatted results.
+Those differences also affect the numbers. **Python was not benchmarked.**
+The [benchmark notes](benches/README.md) include startup, three-client runs,
+and the effect of batching calls.
 
 ## Choosing a browser
 
