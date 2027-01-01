@@ -23,12 +23,12 @@ function setup() {
       remove: key => delete saved[key]
     }},
     tabs: {
-      get, onRemoved: event(), onUpdated: event(),
+      get: async id => get(id), onRemoved: event(), onUpdated: event(),
       query: ({groupId}) => tabs.filter(t => t.groupId === groupId),
       group: ({tabIds}) => get(tabIds[0]).groupId = ++next,
       ungroup: id => get(id).groupId = -1
     },
-    tabGroups: {get: id => groups.get(id), update: (id, data) => groups.set(id, data)},
+    tabGroups: {get: async id => groups.get(id), update: (id, data) => groups.set(id, data)},
     alarms: {create() {}, clear() {}, onAlarm: event()}
   };
   runInNewContext(worker, {chrome, console});
@@ -84,11 +84,14 @@ test("supported clients label tabs independently and follow the latest activity"
   const second = tabs[1].groupId;
   assert.equal(groups.get(first).title, "Codex");
   assert.equal(groups.get(second).title, "Claude");
+  assert.equal(groups.get(first).color, "blue");
+  assert.equal(groups.get(second).color, "orange");
 
-  await applySettings({title: "Working", color: "blue"});
+  await applySettings({title: "Working", color: "pink"});
   assert.equal(groups.get(first).title, "Codex");
   assert.equal(groups.get(second).title, "Claude");
   assert.equal(groups.get(first).color, "blue");
+  assert.equal(groups.get(second).color, "orange");
 
   await mark(1, true, "Antigravity");
   await mark(2, true, "OpenCode");
@@ -96,10 +99,32 @@ test("supported clients label tabs independently and follow the latest activity"
   assert.equal(tabs[1].groupId, second);
   assert.equal(groups.get(first).title, "Antigravity");
   assert.equal(groups.get(second).title, "OpenCode");
+  assert.equal(groups.get(first).color, "purple");
+  assert.equal(groups.get(second).color, "green");
 
   await mark(1, true, "Unknown");
   assert.equal(groups.get(first).title, "Working");
+  assert.equal(groups.get(first).color, "pink");
+  assert.equal(groups.get(second).color, "pink");
   await applySettings({title: "Active"});
   assert.equal(groups.get(first).title, "Active");
   assert.equal(groups.get(second).title, "OpenCode");
+});
+
+test("client colors appear only while multiple distinct clients own groups", async () => {
+  const {tabs, groups, mark, applySettings} = setup();
+  await applySettings({color: "cyan"});
+  await mark(1, true, "Codex");
+  await mark(2, true, "Codex");
+  const first = tabs[0].groupId;
+  const second = tabs[1].groupId;
+  assert.equal(groups.get(first).color, "cyan");
+  assert.equal(groups.get(second).color, "cyan");
+
+  await mark(2, true, "Claude");
+  assert.equal(groups.get(first).color, "blue");
+  assert.equal(groups.get(second).color, "orange");
+  await mark(2, false);
+  assert.equal(groups.get(first).color, "cyan");
+  assert.equal(tabs[1].groupId, -1);
 });

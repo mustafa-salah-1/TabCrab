@@ -376,6 +376,9 @@ for ordinary clicks and hovers. Explicit cursor tools still work.
 The extension creates a single-tab group beside each marked tab. For recognized
 MCP clients, the group shows **Codex**, **Claude**, **Antigravity**, or **OpenCode**.
 Other clients use the popup's fallback label, which defaults to **AI working now**.
+When two or more recognized clients have active tab groups, TabCrab colors
+Codex blue, Claude orange, Antigravity purple, and OpenCode green. A single
+active client uses the popup's default group color.
 Set `BROWSER_AGENT_NAME` in the MCP server's environment to one of these four
 names to override detection, such as when an MCP bridge reports its own name.
 Pinned tabs and existing groups keep their current layout.
