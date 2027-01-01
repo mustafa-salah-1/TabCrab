@@ -90,8 +90,12 @@ impl Connection {
                     .await?
             }
             "set_ai_indicator" => {
-                self.invoke_bidi(tab, INDICATOR, json!([indicator_args(a)?, tab.url]))
-                    .await?;
+                self.invoke_bidi(
+                    tab,
+                    INDICATOR,
+                    json!([indicator_args(a, self.agent_name)?, tab.url]),
+                )
+                .await?;
                 json!({"visible":a["visible"]!=false})
             }
             "scroll" => {

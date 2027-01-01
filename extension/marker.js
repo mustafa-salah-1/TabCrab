@@ -15,6 +15,7 @@ function watch() {
   const stamp = marker?.getAttribute("data-browser-mcp-indicator") || null;
   if (stamp === current) return;
   current = stamp;
-  chrome.runtime.sendMessage({active: Boolean(stamp)}).catch(() => {});
+  const agentName = stamp?.match(/^\d+:(Codex|Claude|Antigravity|OpenCode)$/)?.[1];
+  chrome.runtime.sendMessage({active: Boolean(stamp), agentName}).catch(() => {});
 }
 watch();

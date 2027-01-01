@@ -8,6 +8,7 @@ const DEFAULTS = {
 const VALID_COLORS = new Set([
   "grey", "blue", "red", "yellow", "green", "pink", "purple", "cyan", "orange"
 ]);
+const AGENT_NAMES = new Set(["Codex", "Claude", "Antigravity", "OpenCode"]);
 const NAV_GRACE_MS = 3500;
 
 const key = id => "marker:" + id;
@@ -70,7 +71,7 @@ async function owns(tab, saved) {
   return members.length === 1 && members[0].id === tab.id;
 }
 
-async function update(id, active, expired = false) {
+async function update(id, active, expired = false, agentName = null) {
   const saved = (await store.get(key(id)))[key(id)];
   if (expired && (!saved || saved.until > Date.now())) return;
   if (!active && !saved) return;
@@ -89,12 +90,10 @@ async function update(id, active, expired = false) {
     return;
   }
   let group = saved?.group;
-  let title = saved?.title || settings.title;
-  let color = saved?.color || settings.color;
+  const title = agentName || settings.title;
+  const color = settings.color;
   if (!saved) {
     if (tab.pinned || tab.groupId !== -1) return;
-    title = settings.title;
-    color = settings.color;
     group = await chrome.tabs.group({ tabIds: [id], createProperties: { windowId: tab.windowId } });
     try {
       await chrome.tabGroups.update(group, { title, color });
@@ -102,13 +101,11 @@ async function update(id, active, expired = false) {
       if ((await chrome.tabs.get(id)).groupId === group) await chrome.tabs.ungroup(id);
       throw error;
     }
-  } else if (saved.title !== settings.title || saved.color !== settings.color) {
-    title = settings.title;
-    color = settings.color;
+  } else if (saved.title !== title || saved.color !== color) {
     await chrome.tabGroups.update(group, { title, color });
   }
   const until = Date.now() + settings.ttlMs;
-  await store.set({ [key(id)]: { group, until, title, color, navExpireAt: null } });
+  await store.set({ [key(id)]: { group, until, title, color, agentName, navExpireAt: null } });
   await chrome.alarms.clear("nav:" + id);
   await chrome.alarms.create(key(id), { when: until });
   await refreshBadge();
@@ -148,10 +145,11 @@ async function syncAllWithSettings() {
       await forget(id);
       return;
     }
-    if (saved.title !== settings.title || saved.color !== settings.color) {
-      await chrome.tabGroups.update(saved.group, { title: settings.title, color: settings.color });
+    const title = saved.agentName || settings.title;
+    if (saved.title !== title || saved.color !== settings.color) {
+      await chrome.tabGroups.update(saved.group, { title, color: settings.color });
       await store.set({
-        [key(id)]: { ...saved, title: settings.title, color: settings.color }
+        [key(id)]: { ...saved, title, color: settings.color }
       });
     }
   })));
@@ -186,7 +184,8 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   }
   const id = sender.tab?.id;
   if (sender.frameId !== 0 || !Number.isInteger(id) || typeof message?.active !== "boolean") return;
-  enqueue(id, () => update(id, message.active)).then(() => reply(true));
+  const agentName = AGENT_NAMES.has(message.agentName) ? message.agentName : null;
+  enqueue(id, () => update(id, message.active, false, agentName)).then(() => reply(true));
   return true;
 });
 

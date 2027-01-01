@@ -10,14 +10,34 @@ use tokio::{
 pub struct Server {
     consent: crate::consent::Consent,
     browser: Mutex<Browser>,
+    agent_name: Option<&'static str>,
     paused: tokio::sync::watch::Sender<bool>,
     tools: Vec<tools::Entry>,
+}
+
+fn agent_label(name: &str) -> Option<&'static str> {
+    let normalized: String = name
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .map(|c| c.to_ascii_lowercase())
+        .collect();
+    match normalized.as_str() {
+        "codex" | "codexcli" | "codexmcpclient" | "openaicodex" => Some("Codex"),
+        "claude" | "claudecode" | "claudedesktop" | "anthropicclaudecode" => Some("Claude"),
+        "antigravity" | "googleantigravity" | "antigravitymcpclient" => Some("Antigravity"),
+        "opencode" | "opencodecli" | "opencodemcpclient" => Some("OpenCode"),
+        _ => None,
+    }
 }
 
 impl Server {
     pub fn new(config: Config, access: Access, consent: crate::consent::Consent) -> Self {
         Self {
             consent,
+            agent_name: std::env::var("BROWSER_AGENT_NAME")
+                .ok()
+                .as_deref()
+                .and_then(agent_label),
             paused: tokio::sync::watch::channel(false).0,
             tools: tools::registry(&access)
                 .into_iter()
@@ -27,7 +47,11 @@ impl Server {
         }
     }
 
-    async fn execute(&self, request: CallToolRequestParams) -> Result<CallToolResult> {
+    async fn execute(
+        &self,
+        request: CallToolRequestParams,
+        agent_name: Option<&'static str>,
+    ) -> Result<CallToolResult> {
         let args = Value::Object(request.arguments.unwrap_or_default());
         let call = self.parse(&request.name, args)?;
         if matches!(call.name, "browser_pause" | "browser_resume") {
@@ -46,7 +70,7 @@ impl Server {
         }
         tokio::select! {
             _=paused.changed()=>Err("Browser paused"),
-            reply=self.perform(call)=>reply,
+            reply=self.perform(call, agent_name)=>reply,
         }
     }
 
@@ -58,7 +82,11 @@ impl Server {
             .parse(args)
     }
 
-    async fn perform(&self, call: tools::Call<'_>) -> Result<CallToolResult> {
+    async fn perform(
+        &self,
+        call: tools::Call<'_>,
+        agent_name: Option<&'static str>,
+    ) -> Result<CallToolResult> {
         let mut browser = self.browser.lock().await;
         if !browser.uses_native_prompt().await {
             self.consent.check().await?;
@@ -79,7 +107,7 @@ impl Server {
                     {
                         return Err("Unsupported batch step");
                     }
-                    browser.run(next).await
+                    browser.run(next, agent_name).await
                 }
                 .await;
                 match step_result {
@@ -107,7 +135,7 @@ impl Server {
             )]));
         }
         let image = call.name == "take_screenshot" && call.args.get("filePath").is_none();
-        let (text, structured) = browser.run(call).await?;
+        let (text, structured) = browser.run(call, agent_name).await?;
         if image {
             let payload: Value = serde_json::from_str(&text).map_err(|_| "Invalid screenshot")?;
             return Ok(CallToolResult::success(vec![ContentBlock::image(
@@ -150,13 +178,36 @@ impl ServerHandler for Server {
         request: CallToolRequestParams,
         context: RequestContext<RoleServer>,
     ) -> std::result::Result<CallToolResponse, ErrorData> {
+        let agent_name = self.agent_name.or_else(|| {
+            let client = context.peer.peer_info()?;
+            agent_label(&client.client_info.name)
+                .or_else(|| client.client_info.title.as_deref().and_then(agent_label))
+        });
         let outcome = tokio::select! {
             _ = context.ct.cancelled() => Err("Cancelled"),
-            reply = timeout(Duration::from_secs(35), self.execute(request)) =>
+            reply = timeout(Duration::from_secs(35), self.execute(request, agent_name)) =>
                 reply.unwrap_or(Err("Browser timed out. Check remote debugging approval.")),
         };
         let result = outcome
             .unwrap_or_else(|message| CallToolResult::error(vec![ContentBlock::text(message)]));
         Ok(result.into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::agent_label;
+
+    #[test]
+    fn recognized_client_names_use_their_display_labels() {
+        for (client, label) in [
+            ("codex-mcp-client", "Codex"),
+            ("Claude Code", "Claude"),
+            ("Google Antigravity", "Antigravity"),
+            ("opencode", "OpenCode"),
+        ] {
+            assert_eq!(agent_label(client), Some(label));
+        }
+        assert_eq!(agent_label("fixture"), None);
     }
 }

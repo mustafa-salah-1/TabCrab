@@ -373,11 +373,16 @@ for ordinary clicks and hovers. Explicit cursor tools still work.
 3. Enable **Developer mode**, click **Load unpacked**, and select the folder
    containing `manifest.json`. Refresh any tabs that were already open.
 
-The extension uses a red, single-tab group named **AI working now** beside
-each marked tab. Pinned tabs and existing groups keep their current layout.
-The extension watches for a marker on HTTP(S) pages and sends a boolean to
-its local worker. A website can imitate this visual cue. It never grants access.
-No titles, URLs or page content are sent to a remote service.
+The extension creates a single-tab group beside each marked tab. For recognized
+MCP clients, the group shows **Codex**, **Claude**, **Antigravity**, or **OpenCode**.
+Other clients use the popup's fallback label, which defaults to **AI working now**.
+Set `BROWSER_AGENT_NAME` in the MCP server's environment to one of these four
+names to override detection, such as when an MCP bridge reports its own name.
+Pinned tabs and existing groups keep their current layout.
+
+The extension watches for a marker on HTTP(S) pages and sends its activity and
+recognized client label to its local worker. A website can imitate this visual
+cue. It never grants access. No URLs or page content are sent to a remote service.
 
 Markers expire after 60 idle seconds, subject to browser timer throttling.
 Use `set_ai_indicator` with `visible: false` for immediate removal. Renaming,

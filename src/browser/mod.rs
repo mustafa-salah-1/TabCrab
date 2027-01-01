@@ -123,10 +123,7 @@ impl Connection {
         if !self.access.tab_markers || self.access.check(&page.url).is_err() {
             return Ok(());
         }
-        let payload = match status {
-            Some(text) => json!({"status": text}),
-            None => json!({}),
-        };
+        let payload = json!({"status": status, "agentName": self.agent_name});
         if self.firefox {
             self.invoke_bidi(page, actions::INDICATOR, json!([payload, page.url]))
                 .await?;
@@ -177,7 +174,11 @@ impl Browser {
         }
     }
 
-    pub async fn run(&mut self, call: Call<'_>) -> Result<(String, Option<Value>)> {
+    pub async fn run(
+        &mut self,
+        call: Call<'_>,
+        agent_name: Option<&'static str>,
+    ) -> Result<(String, Option<Value>)> {
         let listing = call.name == "list_pages";
         // Taking ownership closes the socket and detaches sessions on cancellation,
         // timeout or a protocol error. No operation is replayed except discovery.
@@ -204,6 +205,7 @@ impl Browser {
             self.tabs.refresh(&targets);
             connection.retain_pages(&targets);
         }
+        connection.agent_name = agent_name;
         let result = self.dispatch(&mut connection, &targets, call).await;
         if !matches!(result, Err(cdp::LOST)) {
             self.connection = Some(connection);

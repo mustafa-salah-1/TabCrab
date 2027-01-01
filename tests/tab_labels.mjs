@@ -10,12 +10,14 @@ function setup() {
   const tabs = [{id: 1, groupId: -1}, {id: 2, groupId: -1}];
   const groups = new Map();
   const saved = {};
+  const settings = {};
   const event = () => ({addListener(fn) { this.fire = fn; }});
   const get = id => tabs.find(tab => tab.id === id);
   let next = 10;
   const chrome = {
-    runtime: {id: "test", onMessage: event()},
-    storage: {session: {
+    runtime: {id: "test", onMessage: event(), onStartup: event(), onInstalled: event()},
+    action: {setBadgeText() {}, setBadgeBackgroundColor() {}},
+    storage: {local: {get: () => ({settings})}, session: {
       get: () => saved,
       set: data => Object.assign(saved, data),
       remove: key => delete saved[key]
@@ -30,10 +32,14 @@ function setup() {
     alarms: {create() {}, clear() {}, onAlarm: event()}
   };
   runInNewContext(worker, {chrome, console});
-  const mark = (id, active) => new Promise(resolve => {
-    chrome.runtime.onMessage.fire({active}, {tab: get(id), id: "test", frameId: 0}, resolve);
+  const mark = (id, active, agentName) => new Promise(resolve => {
+    chrome.runtime.onMessage.fire({active, agentName}, {tab: get(id), id: "test", frameId: 0}, resolve);
   });
-  return {tabs, groups, mark};
+  const applySettings = changes => new Promise(resolve => {
+    Object.assign(settings, changes);
+    chrome.runtime.onMessage.fire({type: "applySettings"}, {id: "test"}, resolve);
+  });
+  return {tabs, groups, mark, applySettings};
 }
 
 test("each marker gets one group and removal is local", async () => {
@@ -69,4 +75,31 @@ test("user-owned groups survive cleanup", async () => {
     await mark(1, false);
     assert.equal(tabs[0].groupId, group);
   }
+});
+
+test("supported clients label tabs independently and follow the latest activity", async () => {
+  const {tabs, groups, mark, applySettings} = setup();
+  await Promise.all([mark(1, true, "Codex"), mark(2, true, "Claude")]);
+  const first = tabs[0].groupId;
+  const second = tabs[1].groupId;
+  assert.equal(groups.get(first).title, "Codex");
+  assert.equal(groups.get(second).title, "Claude");
+
+  await applySettings({title: "Working", color: "blue"});
+  assert.equal(groups.get(first).title, "Codex");
+  assert.equal(groups.get(second).title, "Claude");
+  assert.equal(groups.get(first).color, "blue");
+
+  await mark(1, true, "Antigravity");
+  await mark(2, true, "OpenCode");
+  assert.equal(tabs[0].groupId, first);
+  assert.equal(tabs[1].groupId, second);
+  assert.equal(groups.get(first).title, "Antigravity");
+  assert.equal(groups.get(second).title, "OpenCode");
+
+  await mark(1, true, "Unknown");
+  assert.equal(groups.get(first).title, "Working");
+  await applySettings({title: "Active"});
+  assert.equal(groups.get(first).title, "Active");
+  assert.equal(groups.get(second).title, "OpenCode");
 });

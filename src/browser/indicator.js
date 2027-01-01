@@ -1,5 +1,5 @@
 // The isolated realm and its idle timer belong to this document only.
-function indicator({visible = true, color, status}, expected) {
+function indicator({visible = true, color, status, agentName}, expected) {
   if (window !== window.top || location.href.split("#")[0] !== expected.split("#")[0])
     throw Error();
   const key = Symbol.for("browser-mcp.indicator");
@@ -54,6 +54,7 @@ function indicator({visible = true, color, status}, expected) {
     state.badge.style.color = 299*r + 587*g + 114*b >= 145000 ? "#261e37" : "white";
   }
   if (status) state.badge.textContent = "✦  " + Array.from(status).slice(0, 32).join("");
-  state.host.setAttribute("data-browser-mcp-indicator", String(Date.now()));
+  const stamp = String(Date.now());
+  state.host.setAttribute("data-browser-mcp-indicator", agentName ? stamp + ":" + agentName : stamp);
   return true;
 }
