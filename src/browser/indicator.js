@@ -17,16 +17,24 @@ function indicator({visible = true, color, status}, expected) {
     host.style.cssText = "all:initial!important;position:fixed!important;inset:0!important;" +
       "display:block!important;pointer-events:none!important;z-index:2147483646!important";
     const root = host.attachShadow({mode:"closed"});
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const outline = document.createElement("div");
     outline.style.cssText = "position:absolute;inset:0;pointer-events:none;border-radius:10px;" +
-      "box-shadow:inset 0 0 0 3px currentColor,inset 0 0 14px color-mix(in srgb,currentColor 28%,transparent)";
+      "box-shadow:inset 0 0 0 3px currentColor,inset 0 0 14px color-mix(in srgb,currentColor 28%,transparent);" +
+      (reduced ? "" : "transition:color 180ms ease,opacity 180ms ease;");
     const badge = document.createElement("div");
     badge.style.cssText = "position:absolute;top:0;right:6%;padding:3px 12px 5px;" +
       "border-radius:0 0 12px 12px;pointer-events:none;color:white;" +
       "font:700 12px/16px system-ui,sans-serif;letter-spacing:.2px;white-space:nowrap;" +
-      "box-shadow:0 3px 8px #261e3730";
+      "box-shadow:0 3px 8px #261e3730;" +
+      (reduced ? "" : "transition:background-color 180ms ease,color 180ms ease,transform 180ms ease;");
     badge.textContent = "✦  AI working now";
     root.append(outline, badge);
+    if (!reduced) {
+      badge.animate([{transform:"translateY(-100%)",opacity:0},{transform:"translateY(0)",opacity:1}], {
+        duration: 180, easing: "ease-out"
+      });
+    }
     document.documentElement.append(host);
     state = globalThis[key] = {host, outline, badge, remove() {
       clearTimeout(this.timer);

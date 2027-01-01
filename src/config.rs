@@ -153,17 +153,27 @@ fn profile_paths(home: PathBuf, choice: &str) -> Vec<(PathBuf, bool)> {
 
 impl Config {
     pub fn load() -> Result<Self> {
-        let mut args = env::args_os().skip(1);
+        Self::load_from(env::args_os().skip(1))
+    }
+
+    fn load_from<I>(args: I) -> Result<Self>
+    where
+        I: IntoIterator<Item = std::ffi::OsString>,
+    {
+        let mut args = args.into_iter();
         let mut profile = env::var_os("BROWSER_USER_DATA_DIR");
         let mut choice = env::var("BROWSER_NAME").unwrap_or_else(|_| "auto".into());
         while let Some(flag) = args.next() {
+            if flag == "--doctor" {
+                continue;
+            }
             let value = args.next().ok_or("Missing browser option value")?;
             if flag == "--userDataDir" {
                 profile = Some(value)
             } else if flag == "--browser" {
                 choice = value.into_string().map_err(|_| "Invalid browser name")?
             } else {
-                return Err("Usage: browser-mcp [--browser NAME] [--userDataDir PATH]");
+                return Err("Usage: browser-mcp [--doctor] [--browser NAME] [--userDataDir PATH]");
             }
         }
         choice.make_ascii_lowercase();
@@ -261,6 +271,106 @@ impl Config {
         }
         Err("No reachable browser profile. Enable remote debugging or specify --userDataDir.")
     }
+}
+
+pub async fn doctor() -> Result<()> {
+    let config = Config::load()?;
+    println!(
+        "TabCrab diagnostics (browser-mcp v{})",
+        env!("CARGO_PKG_VERSION")
+    );
+    let allow = env::var("BROWSER_ALLOW").unwrap_or_default();
+    let origin = env::var("BROWSER_ORIGIN").unwrap_or_default();
+    println!(
+        "Grants: {} | Origin: {}",
+        if allow.trim().is_empty() {
+            "read-only"
+        } else {
+            allow.trim()
+        },
+        if origin.trim().is_empty() {
+            "(none)"
+        } else {
+            origin.trim()
+        }
+    );
+    match &config {
+        Config::Direct(url) => {
+            let port = url::Url::parse(url)
+                .ok()
+                .and_then(|u| u.port_or_known_default())
+                .ok_or(INVALID)?;
+            let live = probe_port(port).await;
+            println!(
+                "Direct endpoint: port {port} ({})",
+                if live { "reachable" } else { "not reachable" }
+            );
+            return Ok(());
+        }
+        Config::Profiles(paths) => {
+            let mut reachable = 0usize;
+            for (dir, firefox) in paths {
+                let port_file_name = if *firefox {
+                    "WebDriverBiDiServer.json"
+                } else {
+                    "DevToolsActivePort"
+                };
+                let port_path = dir.join(port_file_name);
+                let mut status = "missing profile directory";
+                if dir.is_dir() {
+                    status = "no debugging socket file";
+                    if let Ok(text) = tokio::fs::read_to_string(&port_path).await {
+                        let parsed = if *firefox {
+                            serde_json::from_str::<serde_json::Value>(&text)
+                                .ok()
+                                .and_then(|v| v["ws_port"].as_u64())
+                                .and_then(|p| u16::try_from(p).ok())
+                                .filter(|p| *p != 0)
+                        } else {
+                            port_file(&text).ok().and_then(|u| {
+                                url::Url::parse(&u).ok().and_then(|parsed| parsed.port())
+                            })
+                        };
+                        if let Some(port) = parsed {
+                            if probe_port(port).await {
+                                reachable += 1;
+                                println!("[OK] {} (port {port} reachable)", dir.display());
+                            } else {
+                                println!("[--] {} (port {port} not listening)", dir.display());
+                            }
+                            continue;
+                        }
+                        status = "invalid debugging socket file";
+                    }
+                }
+                println!("[--] {} ({status})", dir.display());
+            }
+            if reachable == 0 {
+                println!(
+                    "\nNo reachable browser found. Launch Brave/Chrome with --remote-debugging-port=0, e.g.:"
+                );
+                if cfg!(windows) {
+                    println!(
+                        "  & \"$env:LOCALAPPDATA\\BraveSoftware\\Brave-Browser\\Application\\brave.exe\" --remote-debugging-port=0"
+                    );
+                } else {
+                    println!("  google-chrome --remote-debugging-port=0");
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+async fn probe_port(port: u16) -> bool {
+    matches!(
+        tokio::time::timeout(
+            std::time::Duration::from_millis(250),
+            tokio::net::TcpStream::connect((std::net::Ipv4Addr::LOCALHOST, port))
+        )
+        .await,
+        Ok(Ok(_))
+    )
 }
 
 #[cfg(test)]

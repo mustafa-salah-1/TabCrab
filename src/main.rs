@@ -12,6 +12,15 @@ type Result<T> = std::result::Result<T, &'static str>;
 
 #[tokio::main]
 async fn main() -> ExitCode {
+    if std::env::args_os().skip(1).any(|arg| arg == "--doctor") {
+        return match config::doctor().await {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(message) => {
+                eprintln!("{message}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     let mut config = match config::Config::load() {
         Ok(config) => config,
         Err(message) => {

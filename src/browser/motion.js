@@ -66,15 +66,22 @@ async function motion({args: a, pointer, verify, byUid}, expected) {
 
   if (!pointer) return {x: element.scrollLeft, y: element.scrollTop, windowX: scrollX, windowY: scrollY};
   let {x, y} = a;
+  let rect = null;
   if (targeted) {
     const box = element.getBoundingClientRect();
     x = box.x + box.width / 2;
     y = box.y + box.height / 2;
+    rect = {
+      x: Math.round(box.x),
+      y: Math.round(box.y),
+      width: Math.round(box.width),
+      height: Math.round(box.height)
+    };
   }
   if (!Number.isFinite(x) || !Number.isFinite(y)) throw Error();
   x = Math.floor(x); y = Math.floor(y);
   const hit = document.elementFromPoint(x, y);
   if (!hit || (targeted && !element.contains(hit)) ||
       hit.closest('iframe,input[type=password],input[type=file]')) throw Error();
-  return {x, y, smooth: animate(), width: innerWidth, height: innerHeight};
+  return {x, y, rect, smooth: animate(), width: innerWidth, height: innerHeight};
 }

@@ -117,24 +117,61 @@ impl Access {
     }
 
     pub fn path(&self, raw: &str, new: bool) -> Result<PathBuf> {
-        const BAD: &str = "File must be directly inside the granted directory, without symlinks";
+        const BAD: &str = "File must stay inside the granted directory, without symlinks";
         let root = self.root.as_ref().ok_or("File access disabled")?;
-        let path = root.join(raw);
-        if path.parent() != Some(root.as_path()) || path.file_name().is_none() {
+        let rel = std::path::Path::new(raw);
+        let mut cur = root.clone();
+        let mut comps = rel.components().peekable();
+        if comps.peek().is_none() {
             return Err(BAD);
         }
+        while let Some(component) = comps.next() {
+            let std::path::Component::Normal(part) = component else {
+                return Err(BAD);
+            };
+            cur.push(part);
+            if comps.peek().is_some() {
+                match cur.symlink_metadata() {
+                    Ok(meta) if meta.file_type().is_symlink() || !meta.is_dir() => return Err(BAD),
+                    Ok(_) => {}
+                    Err(_) if new => {}
+                    Err(_) => return Err(BAD),
+                }
+            }
+        }
         if !new {
-            let meta = path.symlink_metadata().map_err(|_| BAD)?;
+            let meta = cur.symlink_metadata().map_err(|_| BAD)?;
             if !meta.is_file() || meta.len() > 16 * 1024 * 1024 {
                 return Err(BAD);
             }
+            let canonical_parent = cur.parent().and_then(|p| p.canonicalize().ok());
+            if !canonical_parent.is_some_and(|p| p.starts_with(root)) {
+                return Err(BAD);
+            }
+        } else if let Ok(meta) = cur.symlink_metadata()
+            && meta.file_type().is_symlink()
+        {
+            return Err(BAD);
         }
-        Ok(path)
+        Ok(cur)
     }
 
     pub fn save(&self, raw: &str, data: &[u8]) -> Result<()> {
         use std::{fs::OpenOptions, io::Write};
+        let root = self.root.as_ref().ok_or("File access disabled")?;
         let path = self.path(raw, true)?;
+        if let Some(parent) = path.parent()
+            && parent != root
+        {
+            std::fs::create_dir_all(parent)
+                .map_err(|_| "Cannot create subdirectory inside granted directory.")?;
+            let canonical = parent
+                .canonicalize()
+                .map_err(|_| "Invalid target subdirectory.")?;
+            if !canonical.starts_with(root) {
+                return Err("File must stay inside the granted directory, without symlinks");
+            }
+        }
         let mut opts = OpenOptions::new();
         opts.write(true).create_new(true);
         #[cfg(unix)]
@@ -206,5 +243,24 @@ mod tests {
             assert!(any.check(blocked).is_err(), "{blocked}");
         }
         assert!(parse_origin("https://example.org/subpath").is_err());
+    }
+
+    #[test]
+    fn nested_file_paths_stay_inside_root() {
+        let base = env::temp_dir().join(format!("browser-file-root-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let canonical = base.canonicalize().unwrap();
+        let access = Access {
+            root: Some(canonical.clone()),
+            ..Default::default()
+        };
+        access.save("shots/sub/test.txt", b"hello").unwrap();
+        let resolved = access.path("shots/sub/test.txt", false).unwrap();
+        assert_eq!(resolved, canonical.join("shots/sub/test.txt"));
+        assert!(access.path("../escape.txt", true).is_err());
+        assert!(access.path("shots/../../escape.txt", true).is_err());
+        assert!(access.path("", true).is_err());
+        std::fs::remove_dir_all(&base).unwrap();
     }
 }

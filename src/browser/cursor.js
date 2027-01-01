@@ -1,5 +1,5 @@
 // Runs only in the automation realm. No page or physical pointer events drive it.
-function cursor({x, y, from, duration = 0, label = "AI", click, hide}, expected) {
+function cursor({x, y, from, duration = 0, label = "AI", click, hide, rect, highlightOnly}, expected) {
   const key = Symbol.for("browser-mcp.cursor");
   let state = globalThis[key];
   if (hide) {
@@ -25,6 +25,9 @@ function cursor({x, y, from, duration = 0, label = "AI", click, hide}, expected)
       parent.append(el);
       return el;
     };
+    const box = layer(root, "left:0;top:0;width:0;height:0;border-radius:6px;" +
+      "border:2px solid #f96f61;background:rgba(249,111,97,0.12);" +
+      "box-shadow:0 0 0 1px rgba(255,255,255,0.65);opacity:0;box-sizing:border-box");
     const marker = layer(root, "transform-origin:0 0;will-change:transform");
     const ring = layer(marker, "left:-16px;top:-16px;width:28px;height:28px;border-radius:50%;" +
       "border:2px solid #f96f61;box-shadow:0 0 0 1px white;opacity:0");
@@ -57,7 +60,7 @@ function cursor({x, y, from, duration = 0, label = "AI", click, hide}, expected)
     const text = document.createTextNode("");
     badge.append(star, text);
     document.documentElement.append(host);
-    state = globalThis[key] = {host, marker, ring, arrow, badge, text, remove() {
+    state = globalThis[key] = {host, box, marker, ring, arrow, badge, text, remove() {
       clearTimeout(this.timer);
       host.remove();
       if (globalThis[key] === this) delete globalThis[key];
@@ -65,7 +68,29 @@ function cursor({x, y, from, duration = 0, label = "AI", click, hide}, expected)
   }
   clearTimeout(state.timer);
   state.timer = setTimeout(() => state.remove(), 6000);
-  const {marker, badge, ring, arrow, text} = state;
+  const {box, marker, badge, ring, arrow, text} = state;
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (rect && rect.width > 0 && rect.height > 0) {
+    box.style.left = (rect.x - 2) + "px";
+    box.style.top = (rect.y - 2) + "px";
+    box.style.width = (rect.width + 4) + "px";
+    box.style.height = (rect.height + 4) + "px";
+    box.getAnimations().forEach(a => a.cancel());
+    if (reduced) {
+      box.style.opacity = "0.85";
+    } else {
+      box.animate([
+        {opacity: 0, transform: "scale(0.98)"},
+        {opacity: 1, transform: "scale(1)", offset: 0.15},
+        {opacity: 0, transform: "scale(1)"}
+      ], {duration: 600, easing: "ease-out"});
+    }
+  }
+  if (highlightOnly) {
+    if (!marker.style.transform) marker.style.display = "none";
+    return true;
+  }
+  marker.style.display = "";
   text.data = Array.from(label || "AI").slice(0, 16).join("");
   const flipX = x + 23 + badge.offsetWidth > innerWidth;
   const flipY = y + 48 > innerHeight;
@@ -82,7 +107,7 @@ function cursor({x, y, from, duration = 0, label = "AI", click, hide}, expected)
       duration, easing: from ? "cubic-bezier(.3333,0,.6667,1)" : "linear"
     });
   }
-  if (click && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  if (click && !reduced) {
     ring.animate([{opacity:1, transform:"scale(.25)"}, {opacity:0, transform:"scale(1.6)"}],
                  {duration:420, easing:"ease-out"});
   }

@@ -363,6 +363,29 @@ impl Connection {
                     self.backend(id, frame, &field["uid"])?;
                 }
                 for field in fields {
+                    if frame.parent_id.is_none()
+                        && self.access.tab_markers
+                        && let Ok((x, y, w, h)) = self.rect(id, frame, &field["uid"]).await
+                    {
+                        let _ = self
+                            .invoke(
+                                id,
+                                frame,
+                                CURSOR,
+                                json!({
+                                    "x": x + w / 2.,
+                                    "y": y + h / 2.,
+                                    "highlightOnly": true,
+                                    "rect": {
+                                        "x": x.round(),
+                                        "y": y.round(),
+                                        "width": w.round(),
+                                        "height": h.round()
+                                    }
+                                }),
+                            )
+                            .await;
+                    }
                     if self
                         .element(id, frame, &field["uid"], FIELD, &field["value"])
                         .await?
@@ -492,7 +515,7 @@ impl Connection {
             CURSOR,
             json!({
                 "x":end.0,"y":end.1,"from":start,"duration":duration*1000.,
-                "label":a["label"]
+                "label":a["label"],"rect":target["rect"]
             }),
         )
         .await?;
