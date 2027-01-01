@@ -407,7 +407,7 @@ commands in their directory. Adjust the version to match your package.
 
 ```bash
 set -e
-name=browser-mcp-0.1.0-linux-x86_64
+name=browser-mcp-0.2.0-linux-x86_64
 sha256sum -c "$name.tar.gz.sha256"
 tar -xzf "$name.tar.gz"
 bin="$HOME/.local/bin"
