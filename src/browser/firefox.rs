@@ -93,7 +93,7 @@ impl Connection {
                 self.invoke_bidi(
                     tab,
                     INDICATOR,
-                    json!([indicator_args(a, self.agent_name)?, tab.url]),
+                    json!([indicator_args(a, self.activity)?, tab.url]),
                 )
                 .await?;
                 json!({"visible":a["visible"]!=false})

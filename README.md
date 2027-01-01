@@ -356,7 +356,7 @@ On Chromium, ordinary `hover` and `click` actions on the main page also
 scroll targets into view and move the coral pointer automatically.
 Your mouse remains independent. A ripple marks each visible click. The overlay ignores clicks,
 stays out of page text, and disappears after six idle seconds. Use
-`set_ai_indicator` with `visible: false` to hide the pointer and tab marker.
+`set_ai_indicator` with `visible: false` to hide the in-page pointer and badge.
 
 ### Mark tabs as you work
 
@@ -373,9 +373,13 @@ for ordinary clicks and hovers. Explicit cursor tools still work.
 3. Enable **Developer mode**, click **Load unpacked**, and select the folder
    containing `manifest.json`. Refresh any tabs that were already open.
 
-The extension creates a single-tab group beside each marked tab. For recognized
-MCP clients, the group shows **Codex**, **Claude**, **Antigravity**, or **OpenCode**.
+The extension puts tabs used by the same MCP connection in one group per browser
+window. For recognized MCP clients, the group shows **Codex**, **Claude**,
+**Antigravity**, or **OpenCode**.
 Other clients use the popup's fallback label, which defaults to **AI working now**.
+When a client shares one connection across chats, it can send a stable chat ID
+in `tools/call` request metadata as `_meta["tabcrab/chatId"]` to give each chat its
+own group. TabCrab sends an opaque group identifier to the extension.
 When two or more recognized clients have active tab groups, TabCrab colors
 Codex blue, Claude orange, Antigravity purple, and OpenCode green. A single
 active client uses the popup's default group color.
@@ -387,9 +391,10 @@ The extension watches for a marker on HTTP(S) pages and sends its activity and
 recognized client label to its local worker. A website can imitate this visual
 cue. It never grants access. No URLs or page content are sent to a remote service.
 
-Markers expire after 60 idle seconds, subject to browser timer throttling.
-Use `set_ai_indicator` with `visible: false` for immediate removal. Renaming,
-recoloring or adding another tab to an AI group keeps it as a user group.
+Activity expires after 60 idle seconds by default. The chat's group stays
+available while its tabs are open, and the next action reuses it. Use the popup
+to ungroup tabs or clear the groups. Renaming, recoloring or manually adding a tab
+to a managed group keeps it as a user group.
 Firefox and browsers without the extension retain the in-page badge.
 
 </details>

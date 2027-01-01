@@ -489,7 +489,7 @@ impl Connection {
     async fn visual(&self, id: &str, frame: &Frame, call: &Call<'_>) -> Result<(f64, f64)> {
         let a = &call.args;
         if call.name == "set_ai_indicator" {
-            self.invoke(id, frame, INDICATOR, indicator_args(a, self.agent_name)?)
+            self.invoke(id, frame, INDICATOR, indicator_args(a, self.activity)?)
                 .await?;
             return Ok((0., 0.));
         }
@@ -554,7 +554,7 @@ impl Connection {
     }
 }
 
-pub(super) fn indicator_args(a: &Value, agent_name: Option<&str>) -> Result<Value> {
+pub(super) fn indicator_args(a: &Value, activity: Option<super::TabActivity>) -> Result<Value> {
     let color = a["color"]
         .as_str()
         .unwrap_or("#f96f61")
@@ -562,7 +562,10 @@ pub(super) fn indicator_args(a: &Value, agent_name: Option<&str>) -> Result<Valu
     if color.len() != 6 || !color.bytes().all(|b| b.is_ascii_hexdigit()) {
         return Err("Expected hex color");
     }
-    Ok(
-        json!({"visible":a["visible"]!=false,"color":format!("#{color}"),"status":a["status"],"agentName":agent_name}),
-    )
+    let mut payload =
+        json!({"visible":a["visible"]!=false,"color":format!("#{color}"),"status":a["status"]});
+    if let Some(activity) = activity {
+        activity.add_to(&mut payload);
+    }
+    Ok(payload)
 }

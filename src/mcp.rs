@@ -1,7 +1,13 @@
 use crate::policy::Access;
-use crate::{Result, browser::Browser, config::Config, tools};
+use crate::{
+    Result,
+    browser::{Browser, TabActivity},
+    config::Config,
+    tools,
+};
 use rmcp::{RoleServer, ServerHandler, model::*, service::RequestContext};
 use serde_json::{Value, json};
+use std::hash::{BuildHasher, RandomState};
 use tokio::{
     sync::Mutex,
     time::{Duration, timeout},
@@ -11,6 +17,7 @@ pub struct Server {
     consent: crate::consent::Consent,
     browser: Mutex<Browser>,
     agent_name: Option<&'static str>,
+    chat_scopes: RandomState,
     paused: tokio::sync::watch::Sender<bool>,
     tools: Vec<tools::Entry>,
 }
@@ -38,6 +45,7 @@ impl Server {
                 .ok()
                 .as_deref()
                 .and_then(agent_label),
+            chat_scopes: RandomState::new(),
             paused: tokio::sync::watch::channel(false).0,
             tools: tools::registry(&access)
                 .into_iter()
@@ -50,7 +58,7 @@ impl Server {
     async fn execute(
         &self,
         request: CallToolRequestParams,
-        agent_name: Option<&'static str>,
+        activity: TabActivity,
     ) -> Result<CallToolResult> {
         let args = Value::Object(request.arguments.unwrap_or_default());
         let call = self.parse(&request.name, args)?;
@@ -70,7 +78,7 @@ impl Server {
         }
         tokio::select! {
             _=paused.changed()=>Err("Browser paused"),
-            reply=self.perform(call, agent_name)=>reply,
+            reply=self.perform(call, activity)=>reply,
         }
     }
 
@@ -85,7 +93,7 @@ impl Server {
     async fn perform(
         &self,
         call: tools::Call<'_>,
-        agent_name: Option<&'static str>,
+        activity: TabActivity,
     ) -> Result<CallToolResult> {
         let mut browser = self.browser.lock().await;
         if !browser.uses_native_prompt().await {
@@ -107,7 +115,7 @@ impl Server {
                     {
                         return Err("Unsupported batch step");
                     }
-                    browser.run(next, agent_name).await
+                    browser.run(next, activity).await
                 }
                 .await;
                 match step_result {
@@ -135,7 +143,7 @@ impl Server {
             )]));
         }
         let image = call.name == "take_screenshot" && call.args.get("filePath").is_none();
-        let (text, structured) = browser.run(call, agent_name).await?;
+        let (text, structured) = browser.run(call, activity).await?;
         if image {
             let payload: Value = serde_json::from_str(&text).map_err(|_| "Invalid screenshot")?;
             return Ok(CallToolResult::success(vec![ContentBlock::image(
@@ -183,9 +191,20 @@ impl ServerHandler for Server {
             agent_label(&client.client_info.name)
                 .or_else(|| client.client_info.title.as_deref().and_then(agent_label))
         });
+        let chat_id = context
+            .meta
+            .0
+            .0
+            .get("tabcrab/chatId")
+            .and_then(Value::as_str)
+            .filter(|id| !id.is_empty() && id.len() <= 128);
+        let activity = TabActivity {
+            agent_name,
+            chat_scope: self.chat_scopes.hash_one(chat_id),
+        };
         let outcome = tokio::select! {
             _ = context.ct.cancelled() => Err("Cancelled"),
-            reply = timeout(Duration::from_secs(35), self.execute(request, agent_name)) =>
+            reply = timeout(Duration::from_secs(35), self.execute(request, activity)) =>
                 reply.unwrap_or(Err("Browser timed out. Check remote debugging approval.")),
         };
         let result = outcome

@@ -123,7 +123,10 @@ impl Connection {
         if !self.access.tab_markers || self.access.check(&page.url).is_err() {
             return Ok(());
         }
-        let payload = json!({"status": status, "agentName": self.agent_name});
+        let mut payload = json!({"status": status});
+        if let Some(activity) = self.activity {
+            activity.add_to(&mut payload);
+        }
         if self.firefox {
             self.invoke_bidi(page, actions::INDICATOR, json!([payload, page.url]))
                 .await?;
@@ -146,6 +149,19 @@ pub struct Browser {
     access: policy::Access,
     connection: Option<Connection>,
     tabs: Tabs,
+}
+
+#[derive(Clone, Copy)]
+pub struct TabActivity {
+    pub agent_name: Option<&'static str>,
+    pub chat_scope: u64,
+}
+
+impl TabActivity {
+    fn add_to(self, payload: &mut Value) {
+        payload["agentName"] = json!(self.agent_name);
+        payload["chatScope"] = json!(format!("{:016x}", self.chat_scope));
+    }
 }
 
 impl Browser {
@@ -177,7 +193,7 @@ impl Browser {
     pub async fn run(
         &mut self,
         call: Call<'_>,
-        agent_name: Option<&'static str>,
+        activity: TabActivity,
     ) -> Result<(String, Option<Value>)> {
         let listing = call.name == "list_pages";
         // Taking ownership closes the socket and detaches sessions on cancellation,
@@ -205,7 +221,7 @@ impl Browser {
             self.tabs.refresh(&targets);
             connection.retain_pages(&targets);
         }
-        connection.agent_name = agent_name;
+        connection.activity = Some(activity);
         let result = self.dispatch(&mut connection, &targets, call).await;
         if !matches!(result, Err(cdp::LOST)) {
             self.connection = Some(connection);

@@ -6,8 +6,8 @@ import {runInNewContext} from "node:vm";
 
 const worker = readFileSync(new URL("../extension/background.js", import.meta.url), "utf8");
 
-function setup() {
-  const tabs = [{id: 1, groupId: -1}, {id: 2, groupId: -1}];
+function setup(count = 2) {
+  const tabs = Array.from({length: count}, (_, i) => ({id: i + 1, groupId: -1, windowId: 1}));
   const groups = new Map();
   const saved = {};
   const settings = {};
@@ -25,21 +25,27 @@ function setup() {
     tabs: {
       get: async id => get(id), onRemoved: event(), onUpdated: event(),
       query: ({groupId}) => tabs.filter(t => t.groupId === groupId),
-      group: ({tabIds}) => get(tabIds[0]).groupId = ++next,
-      ungroup: id => get(id).groupId = -1
+      group: ({tabIds, groupId}) => get(tabIds[0]).groupId = groupId ?? ++next,
+      ungroup: ids => [ids].flat().forEach(id => get(id).groupId = -1)
     },
-    tabGroups: {get: async id => groups.get(id), update: (id, data) => groups.set(id, data)},
+    tabGroups: {
+      get: async id => groups.get(id),
+      update: (id, data) => groups.set(id, {...data, id, windowId: tabs.find(tab => tab.groupId === id).windowId})
+    },
     alarms: {create() {}, clear() {}, onAlarm: event()}
   };
   runInNewContext(worker, {chrome, console});
-  const mark = (id, active, agentName) => new Promise(resolve => {
-    chrome.runtime.onMessage.fire({active, agentName}, {tab: get(id), id: "test", frameId: 0}, resolve);
+  const mark = (id, active, agentName, chatScope) => new Promise(resolve => {
+    chrome.runtime.onMessage.fire({active, agentName, chatScope}, {tab: get(id), id: "test", frameId: 0}, resolve);
   });
   const applySettings = changes => new Promise(resolve => {
     Object.assign(settings, changes);
     chrome.runtime.onMessage.fire({type: "applySettings"}, {id: "test"}, resolve);
   });
-  return {tabs, groups, mark, applySettings};
+  const ungroup = tabId => new Promise(resolve => {
+    chrome.runtime.onMessage.fire({type: "ungroup", tabId}, {id: "test"}, resolve);
+  });
+  return {tabs, groups, mark, applySettings, ungroup};
 }
 
 test("each marker gets one group and removal is local", async () => {
@@ -127,4 +133,46 @@ test("client colors appear only while multiple distinct clients own groups", asy
   await mark(2, false);
   assert.equal(groups.get(first).color, "cyan");
   assert.equal(tabs[1].groupId, -1);
+});
+
+test("a chat reuses its group across tabs and idle periods", async () => {
+  const {tabs, groups, mark, ungroup} = setup(3);
+  const firstChat = "0000000000000001";
+  const secondChat = "0000000000000002";
+  await mark(1, true, "Codex", firstChat);
+  const firstGroup = tabs[0].groupId;
+  await mark(1, false, "Codex", firstChat);
+  await mark(1, true, "Codex", firstChat);
+  await mark(2, true, "Codex", firstChat);
+  assert.equal(tabs[0].groupId, firstGroup);
+  assert.equal(tabs[1].groupId, firstGroup);
+  assert.equal(groups.size, 1);
+
+  await mark(3, true, "Codex", secondChat);
+  const secondGroup = tabs[2].groupId;
+  assert.notEqual(secondGroup, firstGroup);
+  await mark(2, true, "Codex", secondChat);
+  await mark(2, false, "Codex", firstChat);
+  assert.equal(tabs[1].groupId, secondGroup);
+  assert.equal(tabs[0].groupId, firstGroup);
+  await ungroup(2);
+  assert.equal(tabs[1].groupId, -1);
+  assert.equal(tabs[2].groupId, secondGroup);
+});
+
+test("chat groups are window-specific and respect manually added tabs", async () => {
+  const {tabs, groups, mark} = setup(4);
+  const chat = "0000000000000001";
+  tabs[3].windowId = 2;
+  await mark(1, true, "Codex", chat);
+  await mark(2, true, "Codex", chat);
+  await mark(4, true, "Codex", chat);
+  const group = tabs[0].groupId;
+  assert.equal(tabs[1].groupId, group);
+  assert.notEqual(tabs[3].groupId, group);
+  tabs[2].groupId = group;
+  await mark(1, false, "Codex", chat);
+  assert.equal(tabs[0].groupId, group);
+  assert.equal(tabs[2].groupId, group);
+  assert.equal(groups.size, 2);
 });
