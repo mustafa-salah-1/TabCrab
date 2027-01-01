@@ -37,7 +37,7 @@ async function loadSettings() {
   };
   labelInput.value = currentSettings.title;
   ttlSelect.value = String(currentSettings.ttlMs);
-  pauseBtn.textContent = currentSettings.paused ? "Resume Labels" : "Pause Labels";
+  pauseBtn.textContent = currentSettings.paused ? "Resume labels" : "Pause labels";
   pauseBtn.classList.toggle("primary", currentSettings.paused);
   renderSwatches();
 }
@@ -50,16 +50,22 @@ async function saveSettings(patch) {
 }
 
 function renderSwatches() {
-  swatchesEl.replaceChildren();
-  for (const [name, hex] of Object.entries(COLOR_HEX)) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "swatch" + (currentSettings.color === name ? " selected" : "");
-    btn.style.background = hex;
-    btn.title = name;
-    btn.setAttribute("aria-label", name);
-    btn.addEventListener("click", () => saveSettings({ color: name }));
-    swatchesEl.append(btn);
+  if (!swatchesEl.childElementCount) {
+    for (const [name, hex] of Object.entries(COLOR_HEX)) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "swatch";
+      btn.style.background = hex;
+      btn.title = name;
+      btn.setAttribute("aria-label", name);
+      btn.addEventListener("click", () => saveSettings({ color: name }));
+      swatchesEl.append(btn);
+    }
+  }
+  for (const btn of swatchesEl.children) {
+    const selected = currentSettings.color === btn.title;
+    btn.classList.toggle("selected", selected);
+    btn.setAttribute("aria-pressed", String(selected));
   }
 }
 
@@ -73,25 +79,20 @@ async function renderTabs() {
   for (const entry of entries) {
     try {
       const tab = await chrome.tabs.get(entry.id);
-      resolved.push({ entry, tab });
+      if (tab.groupId === entry.group) resolved.push({ entry, tab });
     } catch {
       // Tab may have closed concurrently.
     }
   }
 
   clearBtn.disabled = resolved.length === 0;
-  const activeCount = resolved.filter(({entry}) => entry.until > Date.now()).length;
-  if (currentSettings.paused) {
-    statusPill.textContent = "Paused";
-    statusPill.classList.remove("active");
-  } else if (activeCount > 0) {
-    statusPill.textContent = `${activeCount} active`;
-    statusPill.classList.add("active");
-  } else {
-    statusPill.textContent = "Idle";
-    statusPill.classList.remove("active");
-  }
+  const now = Date.now();
+  const activeCount = resolved.filter(({ entry }) => entry.until > now).length;
+  const status = currentSettings.paused ? "Paused" : activeCount ? `${activeCount} active` : "Idle";
+  if (statusPill.textContent !== status) statusPill.textContent = status;
+  statusPill.classList.toggle("active", !currentSettings.paused && activeCount > 0);
 
+  const scrollTop = tabList.scrollTop;
   tabList.replaceChildren();
   if (resolved.length === 0) {
     const empty = document.createElement("div");
@@ -103,54 +104,82 @@ async function renderTabs() {
     return;
   }
 
-  resolved.sort((a, b) => a.tab.index - b.tab.index);
-  for (const { entry, tab } of resolved) {
-    const row = document.createElement("div");
-    row.className = "tab-item";
+  resolved.sort((a, b) => a.tab.windowId - b.tab.windowId || a.tab.index - b.tab.index);
+  for (const items of groupTabs(resolved).values()) {
+    const { entry } = items[0];
+    const group = document.createElement("section");
+    group.className = "tab-group";
 
-    const meta = document.createElement("div");
-    meta.className = "tab-meta";
-
+    const heading = document.createElement("div");
+    heading.className = "group-head";
+    const groupName = document.createElement("div");
+    groupName.className = "group-name";
     const dot = document.createElement("span");
     dot.className = "dot";
     dot.style.background = COLOR_HEX[entry.color] || COLOR_HEX.red;
-
-    const info = document.createElement("div");
-    const name = document.createElement("div");
-    name.className = "tab-name";
-    name.textContent = `Tab #${tab.index + 1}` + (tab.active ? " (current)" : "");
-
-    const sub = document.createElement("div");
-    sub.className = "tab-sub";
-    const secs = Math.max(0, Math.ceil((entry.until - Date.now()) / 1000));
-    sub.textContent = `${entry.title || DEFAULTS.title} · ${secs ? secs + "s left" : "idle"}`;
-
-    info.append(name, sub);
-    meta.append(dot, info);
-
-    const actions = document.createElement("div");
-    actions.className = "tab-actions";
-
-    const focusBtn = document.createElement("button");
-    focusBtn.type = "button";
-    focusBtn.textContent = "Focus";
-    focusBtn.addEventListener("click", async () => {
-      await chrome.tabs.update(tab.id, { active: true });
-      await chrome.windows.update(tab.windowId, { focused: true });
-    });
-
-    const ungroupBtn = document.createElement("button");
-    ungroupBtn.type = "button";
-    ungroupBtn.textContent = "Ungroup";
-    ungroupBtn.addEventListener("click", async () => {
-      await chrome.runtime.sendMessage({ type: "ungroup", tabId: tab.id }).catch(() => {});
-      await renderTabs();
-    });
-
-    actions.append(focusBtn, ungroupBtn);
-    row.append(meta, actions);
-    tabList.append(row);
+    dot.setAttribute("aria-hidden", "true");
+    const title = document.createElement("h3");
+    title.textContent = entry.title || DEFAULTS.title;
+    const count = document.createElement("span");
+    count.className = "group-count";
+    count.textContent = items.length === 1 ? "1 tab" : `${items.length} tabs`;
+    groupName.append(dot, title);
+    heading.append(groupName, count);
+    group.append(heading, ...items.map(item => renderTab(item, now)));
+    tabList.append(group);
   }
+  tabList.scrollTop = scrollTop;
+}
+
+function groupTabs(items) {
+  const groups = new Map();
+  for (const item of items) {
+    const id = item.entry.group;
+    if (!groups.has(id)) groups.set(id, []);
+    groups.get(id).push(item);
+  }
+  return groups;
+}
+
+function renderTab({ entry, tab }, now) {
+  const row = document.createElement("div");
+  row.className = "tab-item";
+
+  const info = document.createElement("div");
+  const name = document.createElement("div");
+  name.className = "tab-name";
+  name.textContent = `Tab #${tab.index + 1}` + (tab.active ? " (current)" : "");
+
+  const sub = document.createElement("div");
+  sub.className = "tab-sub";
+  const secs = Math.max(0, Math.ceil((entry.until - now) / 1000));
+  sub.textContent = secs ? `${secs}s left` : "Idle";
+
+  info.append(name, sub);
+
+  const actions = document.createElement("div");
+  actions.className = "tab-actions";
+
+  const focusBtn = document.createElement("button");
+  focusBtn.type = "button";
+  focusBtn.textContent = "Focus";
+  focusBtn.addEventListener("click", async () => {
+    await chrome.tabs.update(tab.id, { active: true });
+    await chrome.windows.update(tab.windowId, { focused: true });
+  });
+
+  const ungroupBtn = document.createElement("button");
+  ungroupBtn.type = "button";
+  ungroupBtn.className = "quiet";
+  ungroupBtn.textContent = "Ungroup";
+  ungroupBtn.addEventListener("click", async () => {
+    await chrome.runtime.sendMessage({ type: "ungroup", tabId: tab.id }).catch(() => {});
+    await renderTabs();
+  });
+
+  actions.append(focusBtn, ungroupBtn);
+  row.append(info, actions);
+  return row;
 }
 
 async function refreshState() {
@@ -181,4 +210,6 @@ ttlSelect.addEventListener("change", () => {
 });
 
 refreshState();
-setInterval(renderTabs, 1000);
+setInterval(() => {
+  if (!tabList.contains(document.activeElement)) renderTabs();
+}, 1000);
