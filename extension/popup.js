@@ -80,11 +80,12 @@ async function renderTabs() {
   }
 
   clearBtn.disabled = resolved.length === 0;
+  const activeCount = resolved.filter(({entry}) => entry.until > Date.now()).length;
   if (currentSettings.paused) {
     statusPill.textContent = "Paused";
     statusPill.classList.remove("active");
-  } else if (resolved.length > 0) {
-    statusPill.textContent = `${resolved.length} active`;
+  } else if (activeCount > 0) {
+    statusPill.textContent = `${activeCount} active`;
     statusPill.classList.add("active");
   } else {
     statusPill.textContent = "Idle";
@@ -122,7 +123,7 @@ async function renderTabs() {
     const sub = document.createElement("div");
     sub.className = "tab-sub";
     const secs = Math.max(0, Math.ceil((entry.until - Date.now()) / 1000));
-    sub.textContent = `${entry.title || DEFAULTS.title} · ${secs}s left`;
+    sub.textContent = `${entry.title || DEFAULTS.title} · ${secs ? secs + "s left" : "idle"}`;
 
     info.append(name, sub);
     meta.append(dot, info);

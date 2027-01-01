@@ -39,7 +39,8 @@ async function refreshBadge() {
   try {
     const settings = await getSettings();
     const all = await store.get(null);
-    const count = Object.keys(all).filter(k => k.startsWith("marker:")).length;
+    const count = Object.entries(all)
+      .filter(([k, saved]) => k.startsWith("marker:") && saved.until > Date.now()).length;
     if (settings.paused) {
       await chrome.action.setBadgeText({ text: "II" });
       await chrome.action.setBadgeBackgroundColor({ color: "#6b7280" });
@@ -63,38 +64,68 @@ async function forget(id) {
   await chrome.alarms.clear("nav:" + id);
 }
 
-async function owns(tab, saved) {
-  if (tab.pinned || tab.groupId !== saved.group) return false;
-  const group = await chrome.tabGroups.get(saved.group).catch(() => null);
-  if (!group) return false;
-  if (group.title !== saved.title || group.color !== saved.color || group.shared) return false;
-  const members = await chrome.tabs.query({ groupId: saved.group });
-  return members.length === 1 && members[0].id === tab.id;
+async function managedGroups() {
+  const all = await store.get(null);
+  const records = new Map();
+  for (const [entry, saved] of Object.entries(all)) {
+    if (!entry.startsWith("marker:")) continue;
+    if (!records.has(saved.group)) records.set(saved.group, new Map());
+    records.get(saved.group).set(Number(entry.slice(7)), saved);
+  }
+
+  const managed = [];
+  for (const [groupId, entries] of records) {
+    const group = await chrome.tabGroups.get(groupId).catch(() => null);
+    const members = group ? await chrome.tabs.query({ groupId }) : [];
+    const saved = entries.get(members[0]?.id);
+    // A renamed, recolored, shared, or manually expanded group belongs to the user.
+    if (saved && !group.shared && group.title === saved.title && group.color === saved.color
+        && members.every(tab => !tab.pinned && entries.has(tab.id))) {
+      const tabIds = new Set(members.map(tab => tab.id));
+      managed.push({ group, saved, entries, tabIds });
+      for (const id of entries.keys()) {
+        if (!tabIds.has(id)) await forget(id);
+      }
+    } else {
+      for (const id of entries.keys()) await forget(id);
+    }
+  }
+  return managed;
 }
 
-async function update(id, active, expired = false, agentName = null) {
+async function update(id, active, { expired = false, agentName = null, chatScope = null } = {}) {
   const saved = (await store.get(key(id)))[key(id)];
-  if (expired && (!saved || saved.until > Date.now())) return;
-  if (!active && !saved) return;
+  if (expired && (!saved?.until || saved.until > Date.now())) return;
+  if (!active && (!saved || (chatScope && chatScope !== saved.chatScope))) return;
   const tab = await chrome.tabs.get(id).catch(() => null);
-  if (!tab || (saved && !(await owns(tab, saved)))) {
-    // The user took over this group or moved the tab.
+  if (!tab) {
     await forget(id);
     return;
   }
+  const managed = await managedGroups();
+  const current = managed.find(entry => entry.tabIds.has(id));
+  if (saved && !current) return;
   const settings = await getSettings();
   if (!active || settings.paused) {
-    if (saved) {
+    if (current && (settings.paused || !saved.chatScope)) {
       await chrome.tabs.ungroup(id);
       await forget(id);
+    } else if (current && saved.until) {
+      await store.set({ [key(id)]: { ...saved, until: 0, navExpireAt: null } });
+      await chrome.alarms.clear(key(id));
+      await chrome.alarms.clear("nav:" + id);
     }
     return;
   }
-  let group = saved?.group;
+  if (tab.pinned || (!current && tab.groupId !== -1)) return;
+  chatScope ||= current?.saved.chatScope;
+  const destination = chatScope ? managed.find(entry =>
+    entry.group.windowId === tab.windowId && entry.saved.chatScope === chatScope
+  ) : current;
+  let group = destination?.group.id;
   const title = agentName || settings.title;
-  const color = saved?.color || settings.color;
-  if (!saved) {
-    if (tab.pinned || tab.groupId !== -1) return;
+  const color = destination?.saved.color || settings.color;
+  if (!destination) {
     group = await chrome.tabs.group({ tabIds: [id], createProperties: { windowId: tab.windowId } });
     try {
       await chrome.tabGroups.update(group, { title, color });
@@ -102,18 +133,20 @@ async function update(id, active, expired = false, agentName = null) {
       if ((await chrome.tabs.get(id)).groupId === group) await chrome.tabs.ungroup(id);
       throw error;
     }
-  } else if (saved.title !== title) {
-    await chrome.tabGroups.update(group, { title, color });
+  } else if (current !== destination) {
+    await chrome.tabs.group({ tabIds: [id], groupId: group });
   }
   const until = Date.now() + settings.ttlMs;
-  await store.set({ [key(id)]: { group, until, title, color, agentName, navExpireAt: null } });
+  await store.set({
+    [key(id)]: { group, until, title: destination?.saved.title || title, color, agentName, chatScope, navExpireAt: null }
+  });
   await chrome.alarms.clear("nav:" + id);
   await chrome.alarms.create(key(id), { when: until });
 }
 
 async function startNavGrace(id) {
   const saved = (await store.get(key(id)))[key(id)];
-  if (!saved) return;
+  if (!saved?.until) return;
   const navExpireAt = Date.now() + NAV_GRACE_MS;
   await store.set({ [key(id)]: { ...saved, navExpireAt } });
   await chrome.alarms.create("nav:" + id, { when: navExpireAt });
@@ -128,53 +161,47 @@ async function expireNavGrace(id) {
 
 async function syncGroups() {
   const settings = await getSettings();
-  const all = await store.get(null);
-  const active = [];
-  for (const [entry, saved] of Object.entries(all)) {
-    if (!entry.startsWith("marker:")) continue;
-    const id = Number(entry.slice(7));
-    const tab = await chrome.tabs.get(id).catch(() => null);
-    if (!tab || !(await owns(tab, saved))) {
-      await forget(id);
-      continue;
-    }
-    if (settings.paused || saved.until <= Date.now()) {
-      await chrome.tabs.ungroup(id);
-      await forget(id);
-      continue;
-    }
-    active.push([id, saved]);
-  }
-  const agents = new Set(active.map(([, saved]) => saved.agentName).filter(name => AGENT_COLORS.has(name)));
-  for (const [id, saved] of active) {
-    const title = saved.agentName || settings.title;
-    const agentColor = agents.size > 1 ? AGENT_COLORS.get(saved.agentName) : undefined;
-    const color = agentColor || settings.color;
-    if (saved.title !== title || saved.color !== color) {
-      await chrome.tabGroups.update(saved.group, { title, color });
-      await store.set({ [key(id)]: { ...saved, title, color } });
+  const managed = await managedGroups();
+  const now = Date.now();
+  const active = ({ entries, tabIds }) => [...tabIds].some(id => entries.get(id).until > now);
+  const agents = new Set(managed.filter(active)
+    .map(({ saved }) => saved.agentName).filter(name => AGENT_COLORS.has(name)));
+  for (const entry of managed) {
+    const { group, saved, entries, tabIds } = entry;
+    if (settings.paused || (!saved.chatScope && !active(entry))) {
+      await chrome.tabs.ungroup([...tabIds]);
+      for (const id of tabIds) await forget(id);
+    } else {
+      const title = saved.agentName || settings.title;
+      const agentColor = agents.size > 1 && active(entry) ? AGENT_COLORS.get(saved.agentName) : undefined;
+      const color = agentColor || settings.color;
+      if (group.title !== title || group.color !== color) {
+        await chrome.tabGroups.update(group.id, { title, color });
+        await store.set(Object.fromEntries([...tabIds].map(id => [key(id), { ...entries.get(id), title, color }])));
+      }
     }
   }
   await refreshBadge();
 }
 
-async function clearAll() {
-  const all = await store.get(null);
-  const ids = Object.keys(all)
-    .filter(k => k.startsWith("marker:"))
-    .map(k => Number(k.slice(7)));
-  for (const id of ids) await update(id, false);
+async function ungroup(id) {
+  for (const { tabIds } of await managedGroups()) {
+    const ids = id === undefined ? [...tabIds] : tabIds.has(id) ? [id] : [];
+    if (!ids.length) continue;
+    await chrome.tabs.ungroup(ids);
+    for (const tabId of ids) await forget(tabId);
+  }
 }
 
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (sender.id !== chrome.runtime.id) return;
   if (!sender.tab && message?.type) {
     if (message.type === "clearAll") {
-      enqueue(clearAll).then(() => reply(true));
+      enqueue(() => ungroup()).then(() => reply(true));
       return true;
     }
     if (message.type === "ungroup" && Number.isInteger(message.tabId)) {
-      enqueue(() => update(message.tabId, false)).then(() => reply(true));
+      enqueue(() => ungroup(message.tabId)).then(() => reply(true));
       return true;
     }
     if (message.type === "applySettings") {
@@ -186,14 +213,16 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   const id = sender.tab?.id;
   if (sender.frameId !== 0 || !Number.isInteger(id) || typeof message?.active !== "boolean") return;
   const agentName = AGENT_COLORS.has(message.agentName) ? message.agentName : null;
-  enqueue(() => update(id, message.active, false, agentName)).then(() => reply(true));
+  const chatScope = typeof message.chatScope === "string" && /^[0-9a-f]{16}$/.test(message.chatScope)
+    ? message.chatScope : null;
+  enqueue(() => update(id, message.active, { agentName, chatScope })).then(() => reply(true));
   return true;
 });
 
 chrome.alarms.onAlarm.addListener(alarm => {
   if (alarm.name.startsWith("marker:")) {
     const id = Number(alarm.name.slice(7));
-    enqueue(() => update(id, false, true));
+    enqueue(() => update(id, false, { expired: true }));
   } else if (alarm.name.startsWith("nav:")) {
     const id = Number(alarm.name.slice(4));
     enqueue(() => expireNavGrace(id));
