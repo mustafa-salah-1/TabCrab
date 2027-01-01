@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>TabCrab</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #18181b;
+      --card: #222227;
+      --border: #32323a;
+      --text: #f4f4f5;
+      --muted: #a1a1aa;
+      --coral: #f96f61;
+      --coral-soft: rgba(249, 111, 97, 0.16);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      width: 320px;
+      padding: 14px;
+      background: var(--bg);
+      color: var(--text);
+      font: 13px/1.45 system-ui, -apple-system, Segoe UI, sans-serif;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 14px;
+    }
+    .brand img {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+    }
+    .pill {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .pill.active {
+      background: var(--coral-soft);
+      border-color: var(--coral);
+      color: #ff9a8d;
+    }
+    .controls {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--card);
+      color: var(--text);
+      font: inherit;
+      font-weight: 600;
+      padding: 6px 10px;
+      transition: border-color .15s, background .15s;
+    }
+    button:hover { border-color: #52525e; background: #2a2a31; }
+    button:disabled { opacity: 0.45; cursor: default; }
+    button.primary {
+      background: var(--coral);
+      border-color: var(--coral);
+      color: #18181b;
+    }
+    button.primary:hover { filter: brightness(1.06); }
+    .controls button { flex: 1; font-size: 12px; }
+    .section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+    .section-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin: 0 0 8px;
+    }
+    .empty {
+      color: var(--muted);
+      font-size: 12px;
+      text-align: center;
+      padding: 8px 0;
+    }
+    .tab-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 160px;
+      overflow-y: auto;
+    }
+    .tab-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: #1b1b20;
+      border: 1px solid #2b2b33;
+    }
+    .tab-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .tab-name {
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .tab-sub {
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .tab-actions {
+      display: flex;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .tab-actions button {
+      padding: 3px 7px;
+      font-size: 11px;
+      border-radius: 6px;
+    }
+    .field {
+      margin-bottom: 9px;
+    }
+    .field:last-child { margin-bottom: 0; }
+    .field label {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    input[type="text"], select {
+      width: 100%;
+      padding: 6px 8px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: #18181b;
+      color: var(--text);
+      font: inherit;
+      font-size: 12px;
+    }
+    .colors {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .swatch {
+      width: 22px;
+      height: 22px;
+      padding: 0;
+      border-radius: 50%;
+      border: 2px solid transparent;
+    }
+    .swatch.selected {
+      border-color: #ffffff;
+      box-shadow: 0 0 0 2px var(--bg);
+    }
+    .footer {
+      font-size: 11px;
+      color: var(--muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="brand">
+      <img src="icons/48.png" alt="TabCrab">
+      <span>TabCrab</span>
+    </div>
+    <span id="status-pill" class="pill">Idle</span>
+  </div>
+
+  <div class="controls">
+    <button id="pause-btn" type="button">Pause Labels</button>
+    <button id="clear-btn" type="button" disabled>Clear All</button>
+  </div>
+
+  <div class="section">
+    <h2 class="section-title">Active AI Tabs</h2>
+    <div id="tab-list" class="tab-list">
+      <div class="empty">No tabs currently marked by AI.</div>
+    </div>
+  </div>
+
+  <div class="section">
+    <h2 class="section-title">Tab Group Appearance</h2>
+    <div class="field">
+      <label for="label-input">Group Label</label>
+      <input id="label-input" type="text" maxlength="32" placeholder="AI working now">
+    </div>
+    <div class="field">
+      <label>Group Color</label>
+      <div id="color-swatches" class="colors"></div>
+    </div>
+    <div class="field">
+      <label for="ttl-select">Auto-Expire After Idle</label>
+      <select id="ttl-select">
+        <option value="15000">15 seconds</option>
+        <option value="60000">60 seconds</option>
+        <option value="180000">3 minutes</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="footer">Local-only · Never reads titles, URLs, or page text</div>
+  <script src="popup.js"></script>
+</body>
+</html>
